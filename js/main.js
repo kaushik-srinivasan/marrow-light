@@ -85,6 +85,9 @@
       b.onclick = function () { pick(st, i, c.t); };
       $('choices').appendChild(b);
     });
+    // on short screens the replies can land below the fold: bring them into view
+    var lastB = $('choices').lastChild;
+    if (lastB && lastB.getBoundingClientRect && lastB.scrollIntoView && lastB.getBoundingClientRect().bottom > window.innerHeight - 4) lastB.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }
   function pick(st, i, text) {
     if (G.phase !== 'play' || G.line) return;
@@ -129,15 +132,17 @@
     var st = G.shownFor, cs = Story.choices(G.S, st);
     if (!cs.length) return;
     try {
+      var answered = false;
       recog = new SpeechRec(); recog.lang = 'en-GB'; recog.interimResults = false; recog.maxAlternatives = 4;
       recog.onresult = function (e) {
+        answered = true;
         var alts = []; for (var i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
         var now = Story.choices(G.S, st), idx = (G.shownFor === st) ? matchChoice(alts, now.map(function (c) { return c.t; })) : -1;
         if (idx >= 0) { toast('You said: \u201c' + alts[0] + '\u201d', 'good'); pick(st, idx, now[idx].t); }
         else toast('Heard \u201c' + alts[0] + '\u201d. Not sure which reply that was: say it again or use the buttons.', '');
       };
-      recog.onerror = function (e) { toast(e.error === 'not-allowed' ? 'Microphone blocked. The buttons work the same.' : 'Could not hear that. The buttons work the same.', ''); };
-      recog.onend = function () { recog = null; $('talk').classList.remove('live'); };
+      recog.onerror = function (e) { answered = true; toast(e.error === 'not-allowed' ? 'Microphone blocked. The buttons work the same.' : 'Could not hear that. The buttons work the same.', ''); };
+      recog.onend = function () { recog = null; $('talk').classList.remove('live'); if (!answered) toast('Did not catch that. Say it again, or use the buttons.', ''); };
       recog.start(); $('talk').classList.add('live'); Sound.click(660);
     } catch (err) { recog = null; }
   }

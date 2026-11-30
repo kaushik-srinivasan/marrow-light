@@ -196,7 +196,11 @@
       if (opts.onStart) opts.onStart(dur);
       h.timer = setTimeout(function () { if (!h.cancelled) { current = null; if (opts.onEnd) opts.onEnd(); } }, dur * 1000);
     }
-    if (manifest.vo.indexOf(id) >= 0) load('vo/' + id).then(begin); else begin(null);
+    if (manifest.vo.indexOf(id) >= 0) {
+      // never let a slow or stalled download hold the story: after 4 s use the stand-in voice
+      var settled = false, slow = setTimeout(function () { if (!settled) { settled = true; begin(null); } }, 4000);
+      load('vo/' + id).then(function (buf) { if (!settled) { settled = true; clearTimeout(slow); begin(buf); } });
+    } else begin(null);
     return h;
   }
   function stop() {
