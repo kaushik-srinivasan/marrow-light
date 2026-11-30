@@ -7,6 +7,30 @@
   function poly(g, pts, c) { g.fillStyle = c; g.beginPath(); g.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.closePath(); g.fill(); }
   function line(g, pts, c, w) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; g.beginPath(); g.moveTo(pts[0], pts[1]); for (var i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]); g.stroke(); }
 
+  /* Painted portraits and vignettes (art/*.jpg). If a file is missing or still loading, the coded drawing is used. */
+  var ART = {};
+  function art(key) {
+    if (ART[key] === undefined) {
+      ART[key] = null;
+      if (typeof Image !== 'undefined') { var im = new Image(); im.onload = function () { ART[key] = im; }; im.onerror = function () { ART[key] = false; }; im.src = 'art/' + key + '.jpg'; }
+    }
+    return ART[key];
+  }
+  function cover(g, im, w, h, zoom, ox, oy) {
+    var k = Math.max(w / im.width, h / im.height) * (zoom || 1), dw = im.width * k, dh = im.height * k;
+    g.drawImage(im, (w - dw) / 2 + (ox || 0), (h - dh) / 2 + (oy || 0), dw, dh);
+  }
+  function paintPortrait(g, who, t, talk) {
+    var im = art('p_' + who); if (!im) return false;
+    cover(g, im, 120, 140, 1.02 + (talk ? 0.012 * Math.abs(Math.sin(t * 6)) : 0), 0, 0);
+    if (talk) { var gl = g.createLinearGradient(0, 90, 0, 140); gl.addColorStop(0, 'rgba(255,214,130,0)'); gl.addColorStop(1, 'rgba(255,214,130,' + (0.10 + 0.10 * Math.abs(Math.sin(t * 6))) + ')'); g.fillStyle = gl; g.fillRect(0, 90, 120, 50); }
+    return true;
+  }
+  function paintScene(g, who, t) {
+    var im = art('v_' + who); if (!im) return false;
+    cover(g, im, 200, 120, 1.10, Math.sin(t * 0.13) * 7, Math.cos(t * 0.11) * 3);      // a slow drift, so the picture breathes
+    return true;
+  }
   function face(g, o, t, talk) {
     // shared: neck, head, shadow side, eyes, brows, nose, mouth
     ell(g, 60, 96, 11, 12, o.skinDark);
@@ -102,7 +126,7 @@
       if (s < 0.95) g.translate(Math.sin(t * 37) * (1 - s) * 3, 0);
       var sway = { tob: 0.5, ada: 1.6, hal: 0.35, nell: 2.2, unknown: 0 }[who] || 0;   // how much their world is moving
       g.translate(60, 140); g.rotate(Math.sin(t * 1.3 + sway) * 0.012 * sway); g.translate(-60, -140 + Math.sin(t * 1.9) * 0.9 + (talking ? Math.sin(t * 11) * 0.5 : 0));
-      CAST[who](g, t, talking && s > 0.4);
+      if (!paintPortrait(g, who, t, talking && s > 0.4)) CAST[who](g, t, talking && s > 0.4);
       g.restore();
     } else {
       g.fillStyle = 'rgba(125,255,184,0.25)'; g.font = '600 9px ui-monospace, Consolas, monospace'; g.textAlign = 'center'; g.fillText('TURN THE DIAL', 60, 72);
@@ -190,7 +214,7 @@
     g.setTransform(k, 0, 0, k, 0, 0);
     var s = who && PANEL[who] ? Math.max(0, Math.min(1, signal)) : 0;
     g.fillStyle = '#070d12'; g.fillRect(0, 0, 200, 120);
-    if (s > 0) { g.save(); g.globalAlpha = 0.2 + 0.8 * s; if (s < 0.95) g.translate(Math.sin(t * 31) * (1 - s) * 4, 0); PANEL[who](g, t, S); g.restore(); }
+    if (s > 0) { g.save(); g.globalAlpha = 0.2 + 0.8 * s; if (s < 0.95) g.translate(Math.sin(t * 31) * (1 - s) * 4, 0); if (!paintScene(g, who, t)) PANEL[who](g, t, S); else rainIn(g, t, 18, 0, 0, 200, 120, 0.22); g.restore(); }
     else { g.fillStyle = 'rgba(125,255,184,0.22)'; g.font = '600 9px ui-monospace, Consolas, monospace'; g.textAlign = 'center'; g.fillText(who === 'unknown' ? 'CARRIER TOO WEAK FOR A PICTURE' : 'NO CARRIER', 100, 62); }
     var n = Math.floor(120 * (1 - s) + 8);
     for (var i = 0; i < n; i++) { g.fillStyle = 'rgba(200,230,220,' + (0.08 + 0.3 * Math.random() * (1 - s * 0.8)) + ')'; g.fillRect(Math.random() * 200, Math.random() * 120, 1 + Math.random() * 9, 1); }
@@ -198,5 +222,6 @@
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
 
+  ['tob', 'ada', 'hal', 'nell', 'life'].forEach(function (k) { art('p_' + k); art('v_' + k); });     // start loading straight away
   root.Portraits = { draw: draw, panel: panel };
 })(window);

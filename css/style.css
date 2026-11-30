@@ -64,6 +64,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 
 .overlay { position: fixed; inset: 0; overflow-y: auto; display: flex; align-items: flex-start; justify-content: center; background: radial-gradient(ellipse at 50% 30%, rgba(10,18,26,.82), rgba(2,4,5,.97)); z-index: 5; padding: 18px; transition: opacity 1.2s; }
 .overlay[hidden] { display: none; }
+#title { background: linear-gradient(rgba(2,4,5,.55), rgba(2,4,5,.90) 62%), url(../art/v_nell.jpg) center 40% / cover no-repeat, #020405; }
 #end { overflow-y: auto; }
 #end .card { max-width: 780px; }
 #end #loglines, #end .eyebrow { max-width: 640px; margin-left: auto; margin-right: auto; }

@@ -170,6 +170,17 @@ const TWO = {
     g.$('again').click(); g.step(1); assert(g.G.S.act === 1 && g.G.S.tick === 0 && g.$('lblgen').textContent === 'GENERATOR', 'restart is a clean act 1');
   }
 };
+runs['spoken tone: calm, urgent, or not quite true'] = function (g) {
+  const c = g.G.classify, S = g.G.S;
+  assert(c('three crew failing pumps ten minutes then the lamp is yours', 4.5, S) === 'calm', 'calm');
+  assert(c('captain hold offshore now hurry', 2.0, S) === 'urgent', 'urgent by word');
+  assert(c('take the south gap the lamp will be on it', 1.6, S) === 'urgent', 'urgent by pace');
+  S.lamp = 'south'; assert(c('the lamp is on the north channel come in', 4, S) === 'lie', 'lie about the lamp');
+  S.lamp = 'north'; assert(c('the lamp is on the north channel come in', 4, S) === 'calm', 'true statement');
+  S.hal.mode = 'holding'; S.hal.holdUntil = 5; const r = g.Story.tone(S, 'hal', 'calm'); assert(r && S.hal.holdUntil === 6, 'calm buys time with Vale');
+  const t0 = S.hal.trust; g.Story.tone(S, 'hal', 'lie'); assert(S.hal.trust === t0 - 1, 'a spoken lie costs trust');
+  assert(g.Story.tone(S, 'nell', 'urgent').indexOf('scared') > 0 && g.Story.tone(S, 'xyz', 'calm') === null, 'reactions');
+};
 let fail = 0;
 for (const [name, fn] of Object.entries(runs)) {
   const g = makeGame();

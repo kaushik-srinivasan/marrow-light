@@ -1,3 +1,4 @@
 .elevenlabs.env
 *.env
 tools/voices.json
+audio/vo_raw/

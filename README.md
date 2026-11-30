@@ -24,11 +24,12 @@ Static files, no build step. From this folder: `python -m http.server 8000` then
 - `js/story.js` - the story graph and rules (pure logic)
 - `js/audio.js` - radio chain, static, storm and music in WebAudio
 - `js/scene.js` - the view from the lantern room: storm, sea, rocks, vessels and lamp, all illustrated in code
-- `js/portraits.js` - the character cards and the station panels, also illustrated in code
+- `js/portraits.js` - the character cards and station panels (painted images from `art/`, with coded drawings as fallback)
 - `js/main.js` - game loop and interface
 - `tools/sim.mjs` - 60,000 randomised playthroughs: no stuck states, every ending and every line reachable
 - `tools/smoke.mjs` - runs the real game loop headless against a stub DOM
 - `tools/gen_voices.mjs` - the script that generated the voice lines and sound effects
+- `tools/reset_batch.py` - voices the remaining Part Two lines once the monthly free credits reset
 
 ## Credits
 Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io).
@@ -36,3 +37,4 @@ Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices 
 Voices: ElevenLabs text-to-speech (Multilingual v2, and Eleven v3 with audio tags for the peak lines). Storm bed and ship horn: ElevenLabs Sound Effects.
 Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0 public domain), trimmed and looped.
 Music: a short motif synthesised in the browser by the game's own code (no samples, no music files).
+Character portraits and scene paintings (`art/`): AI-generated with Google Gemini image generation in Google AI Studio, then cropped and resized. The storm scene itself is drawn in code.

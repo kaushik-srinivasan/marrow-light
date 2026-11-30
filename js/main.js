@@ -144,19 +144,36 @@
     return (bs >= 0.34 && bs - second >= 0.12) ? best : -1;
   }
   G.match = matchChoice;
+  /* How was it said? Uses only what the browser's speech recognition gives us: the words and how long they took.
+     'lie' = the words claim something the lamp or the lifeboat is not doing. */
+  function classifyTone(said, seconds, S) {
+    var t = (said || '').toLowerCase(), n = words(t).length + 0.001, wps = seconds > 0.4 ? t.split(/\s+/).filter(Boolean).length / seconds : 0;
+    var m = t.match(/\b(lamp|light|beam)\b[^.]{0,30}?\b(is|it's|its|already)\b[^.]{0,20}?\b(north|south)\b/) || t.match(/\b(north|south)\b[^.]{0,12}\b(is lit|is on)\b/);
+    if (m) { var side = /north/.test(m[0]) ? 'north' : 'south'; if (side !== S.lamp) return 'lie'; }
+    if (S.act === 2 && S.a2 && S.a2.commit == null && /\blifeboat\b[^.]{0,20}\b(is|'s)\b[^.]{0,12}\b(coming|on (its|her) way|out)\b/.test(t)) return 'lie';
+    if (/\b(now|hurry|quick|quickly|immediately|fast|right now|go go|for god's sake|please please)\b/.test(t) || /!/.test(said || '') || wps > 3.3) return 'urgent';
+    void n; return 'calm';
+  }
+  G.classify = classifyTone;
+  function applyTone(st, kind) {
+    var spk = (G.S.act === 2 && st === 'nell' && !G.S.a2.cases.marker) ? null : st, r = spk ? Story.tone(G.S, spk, kind) : null;
+    $('who').textContent = 'YOU \u00b7 MARROW LIGHT \u00b7 HEARD AS ' + (kind === 'lie' ? 'NOT QUITE TRUE' : kind.toUpperCase());
+    if (r) setTimeout(function () { toast(Story.STATIONS[spk].label + ': \u201c' + r + '\u201d', kind === 'lie' ? 'bad' : ''); }, 900);
+    hud();
+  }
   var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition, recog = null;
   function talkStart() {
     if (!SpeechRec || recog || G.phase !== 'play' || G.line || !G.shownFor) return;
     var st = G.shownFor, cs = Story.choices(G.S, st);
     if (!cs.length) return;
     try {
-      var answered = false;
+      var answered = false, spokeAt = Date.now();
       recog = new SpeechRec(); recog.lang = 'en-GB'; recog.interimResults = false; recog.maxAlternatives = 4;
       recog.onresult = function (e) {
         answered = true;
         var alts = []; for (var i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
         var now = Story.choices(G.S, st), idx = (G.shownFor === st) ? matchChoice(alts, now.map(function (c) { return c.t; })) : -1;
-        if (idx >= 0) { toast('You said: \u201c' + alts[0] + '\u201d', 'good'); pick(st, idx, now[idx].t); }
+        if (idx >= 0) { var kind = classifyTone(alts[0], (Date.now() - spokeAt) / 1000, G.S); toast('You said: \u201c' + alts[0] + '\u201d', 'good'); pick(st, idx, now[idx].t); applyTone(st, kind); }
         else toast('Heard \u201c' + alts[0] + '\u201d. Not sure which reply that was: say it again or use the buttons.', '');
       };
       recog.onerror = function (e) { answered = true; toast(e.error === 'not-allowed' ? 'Microphone blocked. The buttons work the same.' : 'Could not hear that. The buttons work the same.', ''); };
@@ -229,7 +246,7 @@
     var found = remember('marrow.endings', F.key), logs = two ? remember('marrow.logs', F.log) : getFound('marrow.logs');
     $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = ''; $('endsub').textContent = two ? F.logTitle : ''; $('endsub').className = '';
     $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false; $('endmap').hidden = true;
-    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Music: a short motif synthesised in the browser.';
+    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Music: a short motif synthesised in the browser. Character portraits and scene paintings generated with Google Gemini image generation (AI Studio).';
     $('end').hidden = false; $('end').classList.remove('fade');
     G.epi = { lines: F.lines.slice(), i: -1, el: null, text: '', t0: 0, dur: 1, done: false, F: F, found: found, logs: logs, waitUntil: G.t + 2.2 };
   }
@@ -301,7 +318,8 @@
       Sound.theme(false); Sound.powerUp(); Sound.ambience(0.5); Sound.weather(1);
       var keep = { reduce: G.reduce, t: G.t, last: G.last };
       var appEl2 = $('app'); if (appEl2.classList) appEl2.classList.remove('ended'); G.txT = null;
-      G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq; G.line = null; G.readyAt = { tob: G.t + 4.0 };
+      G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq - 1.15; G.line = null; G.readyAt = { tob: G.t + 1.1 };   // a shade off frequency: your first act is to tune him in
+      G.tuneHint = false;
       Sound.motif('open');
       G.lockT = 0; G.power = 1; G.dawn = 0; G.lastWord = null; G.epi = null; G.hintT = 0; G.hinted = false;
       G.reduce = keep.reduce;
@@ -346,6 +364,7 @@
           if ($('who').textContent !== wl) $('who').textContent = wl;
         }
         if (ls < 0.2) { G.lostT += dt; if (G.lostT > 0.7) dropLine(); } else G.lostT = 0;
+        if (!G.tuneHint && G.line && G.line.id === 't_intro' && G.line.started && G.t - G.line.t0 > 1.3) { G.tuneHint = true; if (ls < 0.9) toast('He is breaking up. Nudge the dial (drag, or the arrow keys) until the voice clears.', ''); }
       } else {
         var near = b.st ? Math.abs(G.pos - ST[b.st].freq) : 9;
         Sound.setTuning(0, 1 - b.s * 0.7, 300 + near * 260);
@@ -376,7 +395,7 @@
             else if ($('line').className === 'dim') setSub('', 'Static.', 'dim');
           }
         }
-        // first-time nudge once the intro is over
+        // (nudges)
         if (!G.hinted && S.at.tob !== 't_intro' && S.tick === 0 && !S.met.ada && !S.met.hal) {
           G.hintT += dt; if (G.hintT > 5) { G.hinted = true; toast('Drag the dial. There are other voices out there.', ''); }
         }
