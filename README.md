@@ -35,3 +35,4 @@ Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices 
 
 Voices: ElevenLabs text-to-speech (Multilingual v2, and Eleven v3 with audio tags for the peak lines). Storm bed and ship horn: ElevenLabs Sound Effects.
 Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0 public domain), trimmed and looped.
+Music: a short motif synthesised in the browser by the game's own code (no samples, no music files).

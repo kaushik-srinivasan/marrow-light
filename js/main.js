@@ -169,6 +169,7 @@
   // ---------- lines ----------
   function startLine(st, p) {
     Story.deliver(G.S, st);
+    if (p.say && Sound.hasVoice(p.id)) p.text = p.say;      // a teleprinter line that has since been voiced: caption what is said
     var L = { st: st, id: p.id, text: p.text, t0: G.t, dur: Math.max(2, p.text.length * 0.06), started: false, spk: p.spk || st, who: p.who || null, tele: false };
     L.tele = !!p.tele && !Sound.hasVoice(p.id);     // lines without a voice file come by teleprinter
     G.line = L; clearChoices(); G.lostT = 0;
@@ -210,7 +211,7 @@
     G.power = 0.8; G.act2T = G.t;
     Sound.powerUp(); Sound.generator(-1); Sound.ambience(0.5);
     clearChoices(); $('toast').innerHTML = '';
-    toast('PART TWO \u00b7 THE LONG DARK \u00b7 02:10', 'bad');
+    toast('PART TWO \u00b7 THE LONG DARK \u00b7 02:10', 'bad'); Sound.motif('dark');
     toast('Hand-crank set: seven transmissions. The lamp can only flash. A new station is on the dial.', '');
     setSub('', 'You find the crank handle in the dark, and turn it.', 'dim');
     G.pos = ST.tob.freq;
@@ -222,11 +223,13 @@
     var appEl = $('app'); if (appEl.classList) appEl.classList.add('ended');
     var sr = $('scene').getBoundingClientRect ? $('scene').getBoundingClientRect() : null;
     if (sr && sr.bottom && $('end').style.setProperty) $('end').style.setProperty('--sceneh', Math.round(sr.bottom) + 'px');
-    Sound.powerUp(); Sound.ambience(0.3); Sound.weather(0); Sound.generator(-1); Sound.theme(true, F.key === 'all' || F.key === 'breathing');
+    var goodEnd = F.key === 'all' || F.key === 'breathing';
+    Sound.powerUp(); Sound.ambience(0.3); Sound.weather(0); Sound.generator(-1); Sound.theme(true, goodEnd); Sound.motif(goodEnd ? 'dawn' : 'grey');
+    G.goodEnd = goodEnd;
     var found = remember('marrow.endings', F.key), logs = two ? remember('marrow.logs', F.log) : getFound('marrow.logs');
     $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = ''; $('endsub').textContent = two ? F.logTitle : ''; $('endsub').className = '';
     $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false; $('endmap').hidden = true;
-    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0).';
+    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Music: a short motif synthesised in the browser.';
     $('end').hidden = false; $('end').classList.remove('fade');
     G.epi = { lines: F.lines.slice(), i: -1, el: null, text: '', t0: 0, dur: 1, done: false, F: F, found: found, logs: logs, waitUntil: G.t + 2.2 };
   }
@@ -246,7 +249,7 @@
     var E = G.epi; if (E.done) return; E.done = true; E.playing = false; Sound.stop();
     $('loglines').innerHTML = '';
     E.lines.forEach(function (id) { var p = document.createElement('p'); p.textContent = Story.E[id]; $('loglines').appendChild(p); });
-    $('endtitle').className = 'show'; $('endsub').className = 'show';
+    $('endtitle').className = 'show'; $('endsub').className = 'show'; Sound.motif(G.goodEnd ? 'stingGood' : 'stingGrey');
     $('endcount').textContent = 'The storm: ' + E.found.length + ' of 6 endings found  \u00b7  The log: ' + E.logs.length + ' of 5' + (E.F.nell === 'unheard' || E.F.nell === 'drift' ? '  ·  There was a fourth signal on the dial.' : '');
     endingsMap(E.found, E.F.key, E.logs, E.F.log);
     var ag = $('again'); if (ag.scrollIntoView) setTimeout(function () { try { ag.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 60);
@@ -298,7 +301,8 @@
       Sound.theme(false); Sound.powerUp(); Sound.ambience(0.5); Sound.weather(1);
       var keep = { reduce: G.reduce, t: G.t, last: G.last };
       var appEl2 = $('app'); if (appEl2.classList) appEl2.classList.remove('ended'); G.txT = null;
-      G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq; G.line = null; G.readyAt = { tob: G.t + 1.6 };
+      G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq; G.line = null; G.readyAt = { tob: G.t + 4.0 };
+      Sound.motif('open');
       G.lockT = 0; G.power = 1; G.dawn = 0; G.lastWord = null; G.epi = null; G.hintT = 0; G.hinted = false;
       G.reduce = keep.reduce;
       $('toast').innerHTML = ''; clearChoices(); setSub('', 'Static. Then a carrier wave, close by.', 'dim');

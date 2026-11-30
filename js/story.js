@@ -220,7 +220,7 @@
     if (S.tick < S.readyTick[st]) { return { id: S.at[st], text: null, fresh: false, wait: true, idle: S.idle ? S.idle[st] : null }; }
     var id = resolve(S, st), n = N[id];
     if (n.text == null) { if (S.heard[st]) return { id: id, text: null, fresh: false }; markHeard(S, st); return pending(S, st); }
-    return { id: id, text: typeof n.text === 'function' ? n.text(S) : n.text, fresh: true, tele: !!n.tele, spk: n.spk || n.st, who: n.who || null };
+    return { id: id, text: typeof n.text === 'function' ? n.text(S) : n.text, fresh: true, tele: !!n.tele, spk: n.spk || n.st, who: n.who || null, say: n.say || null };
   }
 
   /* Called when a line starts to come through (state changes that happen "out there"). */
@@ -459,7 +459,7 @@
     t2_close: { st: 'tob', tele: true, text: 'THEN THAT IS THE LOG. BANK THE CRANK, KEEPER. IT IS NEARLY LIGHT.', onDeliver: function (S) { S.a2.logDone = true; } },
 
     // THE LIFEBOAT
-    m_call: { st: 'life', tele: true, text: 'LIFEBOAT TO MARROW LIGHT. COXSWAIN ODUYA. I HAVE FUEL FOR ONE RUN AND FORTY MINUTES BEFORE THE BAR CLOSES BEHIND ME. TELL ME WHO IS IN THE WATER, AND DO NOT TELL ME EVERYONE.', auto: 'm_menu' },
+    m_call: { st: 'life', tele: true, say: 'Lifeboat to Marrow Light. Coxswain Oduya. I have fuel for one run, and forty minutes before the bar closes behind me. Tell me who is in the water. And do not tell me everyone.', text: 'LIFEBOAT TO MARROW LIGHT. COXSWAIN ODUYA. I HAVE FUEL FOR ONE RUN AND FORTY MINUTES BEFORE THE BAR CLOSES BEHIND ME. TELL ME WHO IS IN THE WATER, AND DO NOT TELL ME EVERYONE.', auto: 'm_menu' },
     m_menu: { st: 'life', text: null, choices: lifeMenu },
     m_raft: { st: 'life', tele: true, text: 'A RAFT MOVES. WHERE SHE WENT DOWN IS NO USE TO ME WITHOUT THE SET OF THE WATER. IF YOU DO NOT KNOW IT, FIND SOMEONE WHO HAS BEEN IN IT TONIGHT. THEN FLASH THE SIDE SHE WILL BE ON, AND SAY GO.', auto: 'm_menu' },
     m_reef: { st: 'life', tele: true, text: 'A FERRY ON A REEF IS NOT SINKING. IT IS SITTING. THIRTY-ONE COLD PEOPLE, ALIVE. I CAN TAKE THEM OFF, AND IT USES THE WHOLE RUN. BE SURE NOBODY ELSE IS COUNTING ON IT. FLASH NORTH AND SAY GO.', auto: 'm_menu' },
@@ -469,7 +469,7 @@
     m_go_good: { st: 'life', tele: true, text: 'THAT IS A POSITION I CAN STEER FOR. LIFEBOAT IS COMMITTED. KEEP THAT LAMP DOING EXACTLY WHAT IT IS DOING.', auto: 'm_out' },
     m_go_blind: { st: 'life', tele: true, text: 'THAT IS A GUESS. I WILL GO AND LOOK AT YOUR GUESS, KEEPER. PRAY IT IS A GOOD ONE.', auto: 'm_out' },
     m_out: { st: 'life', text: null },
-    m_found: { st: 'life', tele: true, text: 'LIFEBOAT HAS THEM. COLD, SICK AND EXTREMELY TALKATIVE. COMING HOME.' },
+    m_found: { st: 'life', tele: true, say: 'Lifeboat has them! Cold, sick, and extremely talkative. Coming home.', text: 'LIFEBOAT HAS THEM. COLD, SICK AND EXTREMELY TALKATIVE. COMING HOME.' },
     m_found_nell: { st: 'life', text: 'Lifeboat has her. One small girl, one dead torch, still giving orders. Coming home.' },
     m_notfound: { st: 'life', tele: true, text: 'LIFEBOAT IS WHERE YOUR LIGHT SENT ME. THERE IS NOTHING HERE BUT WATER. I HAVE TO TURN FOR THE BAR.' },
     m_bar: { st: 'life', tele: true, text: 'MARROW LIGHT, THE BAR IS SHUTTING. I CANNOT LAUNCH INTO THAT NOW. WHOEVER IS OUT THERE HAS THE NIGHT TO GET THROUGH. I AM SORRY.' },

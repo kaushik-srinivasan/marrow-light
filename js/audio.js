@@ -195,7 +195,7 @@
   /* Speak a line. opts.onStart(duration) fires when audio begins, opts.onEnd() when it completes. */
   /* A line with no voice file yet arrives by teleprinter: a mechanical clatter that lasts as long as the text takes to print. */
   function teleVoice(text, soft) {
-    var dur = Math.max(2.2, Math.min(15, text.length / (soft ? 26 : 21))), n = Math.floor(dur * 13), t0 = ctx.currentTime + 0.05, lv = soft ? 0.035 : 0.11;
+    var dur = Math.max(2.0, Math.min(9, text.length / (soft ? 40 : 34))), n = Math.floor(dur * 13), t0 = ctx.currentTime + 0.05, lv = soft ? 0.035 : 0.11;
     var src = ctx.createBufferSource(); src.buffer = noiseBuffer(0.5, false); src.loop = true;
     var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 3;
     var g = ctx.createGain(); g.gain.value = 0; src.connect(bp); bp.connect(g); g.connect(master);
@@ -350,12 +350,42 @@
     musicGain.gain.setTargetAtTime(0.55, t, 2.5);
   }
 
+  /* The score: one eight-note motif (the lamp's theme), played on a soft bell with an echo, in a few moods.
+     Everything is synthesised here; there are no music files. */
+  var NOTE = { E4: 329.63, G4: 392.0, A4: 440.0, B4: 493.88, C5: 523.25, Cs5: 554.37, D5: 587.33, E5: 659.25, A5: 880.0, A2: 110.0, E3: 164.81, A3: 220.0, C4: 261.63, Cs4: 277.18 };
+  var echoIn = null;
+  function echoBus() {
+    if (echoIn) return echoIn;
+    echoIn = ctx.createGain(); var d = ctx.createDelay(1.0); d.delayTime.value = 0.42; var fb = ctx.createGain(); fb.gain.value = 0.38;
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2400; var wet = ctx.createGain(); wet.gain.value = 0.5;
+    echoIn.connect(master); echoIn.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); lp.connect(wet); wet.connect(master);
+    return echoIn;
+  }
+  function bell(freq, t, level, len) {
+    var o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain();
+    o.type = 'sine'; o.frequency.value = freq; o2.type = 'sine'; o2.frequency.value = freq * 2.01; g2.gain.value = 0.22;
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(echoBus());
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(level, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.start(t); o2.start(t); o.stop(t + len + 0.05); o2.stop(t + len + 0.05);
+  }
+  function motif(kind) {
+    if (!ctx) return;
+    var t = ctx.currentTime + 0.08, seq, step, lv = 0.085, len = 1.9, oct = 1;
+    if (kind === 'open') { seq = ['A4', 'C5', 'E5', 'D5']; step = 0.62; }
+    else if (kind === 'dark') { seq = ['A4', 'C5', 'E5', 'D5', 'C5', 'A4']; step = 0.95; oct = 0.5; lv = 0.11; len = 2.6; }
+    else if (kind === 'dawn') { seq = ['A4', 'Cs5', 'E5', 'D5', 'Cs5', 'A4', 'B4', 'A5']; step = 0.78; len = 2.4; }
+    else if (kind === 'grey') { seq = ['A4', 'C5', 'E5', 'D5', 'C5', 'A4', 'G4', 'E4']; step = 0.86; len = 2.6; }
+    else if (kind === 'stingGood') { seq = null; ['A2', 'E3', 'A3', 'Cs4', 'E4', 'A4'].forEach(function (n, i) { bell(NOTE[n], t + i * 0.07, 0.07, 4.2); }); return; }
+    else if (kind === 'stingGrey') { seq = null; ['A2', 'E3', 'A3', 'C4', 'E4'].forEach(function (n, i) { bell(NOTE[n], t + i * 0.09, 0.07, 4.6); }); return; }
+    else return;
+    seq.forEach(function (n, i) { bell(NOTE[n] * oct, t + i * step, lv, len); });
+  }
   function setMuted(m) { muted = m; if (ctx) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
 
   root.Sound = {
     init: init, speak: speak, stop: stop, finish: finish, setTuning: setTuning, ambience: ambience,
     click: click, lever: lever, transmit: transmit, thunder: thunder, horn: horn, chime: chime,
-    powerDown: powerDown, powerUp: powerUp, theme: theme, setMuted: setMuted, generator: generator, weather: weather,
+    powerDown: powerDown, powerUp: powerUp, theme: theme, motif: motif, setMuted: setMuted, generator: generator, weather: weather,
     isMuted: function () { return muted; },
     hasVoices: function () { return manifest.vo.length > 0; },
     hasVoice: function (id) { return manifest.vo.indexOf(id) >= 0; },

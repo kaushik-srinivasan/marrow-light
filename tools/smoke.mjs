@@ -112,7 +112,7 @@ const runs = {
     assert(g.G.S.over, 'over at ' + g.G.S.tick); assert(g.finish() === 'THE NORTH REEF', 'title ' + g.$('endtitle').textContent);
   },
   'tuning away drops the line; skip, arrows, escort, restart'(g) {
-    g.tune('tob'); g.step(2); assert(g.G.line, 'intro playing'); g.G.pos = 50; g.step(2); assert(!g.G.line && g.G.S.at.tob === 't_intro', 'line dropped unheard');
+    g.tune('tob'); g.step(5.5); assert(g.G.line, 'intro playing'); g.G.pos = 50; g.step(2); assert(!g.G.line && g.G.S.at.tob === 't_intro', 'line dropped unheard');
     g.tune('tob'); g.step(1); assert(g.G.line, 'intro replays'); g.key(' '); assert(g.G.S.at.tob === 't_menu', 'space skips');
     for (let i = 0; i < 62; i++) g.key('ArrowRight'); assert(Math.abs(g.G.pos - 57.9) < 0.5, 'arrow tuning ' + g.G.pos);
     g.say('ada', 'Go north'); g.$('wait').click(); g.step(1); g.say('ada', 'Halcyon is near');
