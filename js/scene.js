@@ -183,6 +183,7 @@
     var vg = g.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 560);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    if (!v.noFrame) {
     g.fillStyle = '#05080b';
     g.fillRect(0, 0, W, 7); g.fillRect(0, H - 7, W, 7); g.fillRect(0, 0, 7, H); g.fillRect(W - 7, 0, 7, H);
     g.fillRect(W / 3 - 3, 0, 6, H); g.fillRect(2 * W / 3 - 3, 0, 6, H);
@@ -190,6 +191,7 @@
     g.font = '600 11px ui-monospace, Consolas, monospace'; g.textAlign = 'center';
     g.fillStyle = 'rgba(232,190,120,' + (0.35 + 0.5 * (1 - Math.max(0, south))) + ')'; g.fillText('NORTH CHANNEL', NORTH_X, H - 38);
     g.fillStyle = 'rgba(232,190,120,' + (0.35 + 0.5 * Math.max(0, south)) + ')'; g.fillText('SOUTH GAP', SOUTH_X, H - 38);
+    }
     if (power < 1) { g.fillStyle = 'rgba(0,0,0,' + (1 - power) * 0.55 + ')'; g.fillRect(0, 0, W, H); }
   }
 

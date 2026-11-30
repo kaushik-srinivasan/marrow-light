@@ -28,5 +28,6 @@ Static files, no build step. From this folder: `python -m http.server 8000` then
 - `tools/gen_voices.mjs` - the script that generated the voice lines and sound effects
 
 ## Credits
-Written, designed and built by Kaushik Srinivasan.
-Voices and sound effects generated with ElevenLabs (elevenlabs.io).
+Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io).
+
+Voices: ElevenLabs text-to-speech (Multilingual v2, and Eleven v3 with audio tags for the peak lines). Storm bed and ship horn: ElevenLabs Sound Effects.

@@ -138,7 +138,7 @@
     var found = getFound(); if (found.indexOf(F.key) < 0) { found.push(F.key); try { localStorage.setItem('marrow.endings', JSON.stringify(found)); } catch (e) {} }
     $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = '';
     $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false;
-    $('credits').textContent = 'Written, designed and built by Kaushik Srinivasan.' + (Sound.hasVoices() ? ' Voices and sound effects generated with ElevenLabs (elevenlabs.io).' : '');
+    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io).';
     $('end').hidden = false; $('end').classList.remove('fade');
     G.epi = { lines: F.lines.slice(), i: -1, el: null, text: '', t0: 0, dur: 1, done: false, F: F, found: found, waitUntil: G.t + 2.2 };
   }
@@ -261,7 +261,7 @@
       }
     } else { Sound.setTuning(0, 0, 300); }
 
-    Scene.draw(scene, { t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn });
+    Scene.draw(scene, { t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame });
     drawDial(b); drawScope(b, dt);
     $('sig').style.width = Math.round((G.line ? signal(G.line.st) : b.s) * 100) + '%';
     requestAnimationFrame(frame);
