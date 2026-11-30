@@ -47,6 +47,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #actions button { background: transparent; border: 1px dashed #3a4a54; color: #8a9aa4; padding: 7px 12px; font-size: 14px; font-style: italic; }
 #actions button:hover { color: var(--text); border-color: #6a7c88; }
 #actions button b { font: 600 11px ui-monospace, Consolas, monospace; color: var(--amber-dim); font-style: normal; }
+#actions #talk { font-style: normal; border-style: solid; border-color: #36566b; color: #8fb8d6; }
+#actions #talk.live { border-color: var(--red); color: var(--red); box-shadow: 0 0 14px rgba(255,106,85,.5); }
 #actions #standdown { border-style: solid; border-color: var(--green); color: var(--green); }
 #actions button[hidden] { display: none; }
 #keys { margin-left: auto; font: 11px ui-monospace, Consolas, monospace; color: #4f5d66; }

@@ -8,6 +8,7 @@
   var manifest = { vo: [], sfx: [] }, buffers = {}, loading = {};
   var current = null, muted = false, themeNodes = null, outNode = null;
   var genSrc = null, genGain = null, rainGain = null, seaGain = null;
+  var cleanGain = null, roughGain = null, clarityNow = 1;
   var BASE = { tob: 104, ada: 196, hal: 82, nell: 330 };
 
   function noiseBuffer(seconds, brown) {
@@ -37,12 +38,25 @@
     master.connect(lowpass); lowpass.connect(comp); comp.connect(ctx.destination); outNode = comp;
 
     // radio voice chain
+    // Two versions of every voice, made live from the same recording:
+    //   clean = a good marine radio (band-limited, lightly driven)
+    //   rough = the same voice off-frequency (narrow, overdriven, fluttering)
+    // setTuning() crossfades between them, so fine-tuning the dial is something you can hear.
     voiceBus = ctx.createGain();
-    var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 380;
-    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2900;
-    var sh = shaper(2.2);
-    voiceGain = ctx.createGain(); voiceGain.gain.value = 0;
-    voiceBus.connect(hp); hp.connect(lp); lp.connect(sh); sh.connect(voiceGain); voiceGain.connect(master);
+    voiceGain = ctx.createGain(); voiceGain.gain.value = 0; voiceGain.connect(master);
+    var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
+    var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400;
+    cleanGain = ctx.createGain(); cleanGain.gain.value = 1;
+    voiceBus.connect(hp); hp.connect(lp); var sh = shaper(1.8); lp.connect(sh); sh.connect(cleanGain); cleanGain.connect(voiceGain);
+    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1350; bp.Q.value = 2.6;
+    var drive = ctx.createGain(); drive.gain.value = 5; var crush = shaper(9);
+    var flutter = ctx.createGain(); flutter.gain.value = 0.6;
+    var lfo = ctx.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 17; var lfoG = ctx.createGain(); lfoG.gain.value = 0.4;
+    lfo.connect(lfoG); lfoG.connect(flutter.gain); lfo.start();
+    var lfo2 = ctx.createOscillator(); lfo2.frequency.value = 0.7; var lfo2G = ctx.createGain(); lfo2G.gain.value = 420; lfo2.connect(lfo2G); lfo2G.connect(bp.frequency); lfo2.start();
+    var lp2 = ctx.createBiquadFilter(); lp2.type = 'lowpass'; lp2.frequency.value = 2100;
+    roughGain = ctx.createGain(); roughGain.gain.value = 0;
+    voiceBus.connect(bp); bp.connect(drive); drive.connect(crush); crush.connect(flutter); flutter.connect(lp2); lp2.connect(roughGain); roughGain.connect(voiceGain);
 
     // static + tuning whistle
     staticGain = ctx.createGain(); staticGain.gain.value = 0;
@@ -197,7 +211,12 @@
   function setTuning(signal, staticLevel, whistleHz) {
     if (!ctx) return;
     var t = ctx.currentTime;
-    voiceGain.gain.setTargetAtTime(signal * 1.0, t, 0.05);
+    // clarity: 0 while barely locked, 1 when the needle is right on the station
+    var c = (signal - 0.6) / 0.34; c = c < 0 ? 0 : c > 1 ? 1 : c; c = c * c * (3 - 2 * c); clarityNow = c;
+    voiceGain.gain.setTargetAtTime(Math.min(1, signal * 1.5), t, 0.05);
+    cleanGain.gain.setTargetAtTime(c, t, 0.06);
+    roughGain.gain.setTargetAtTime((1 - c) * 0.55, t, 0.06);
+    if (current && current.src && current.src.playbackRate) current.src.playbackRate.setTargetAtTime(1 + (1 - c) * 0.035 * Math.sin(t * 7.3), t, 0.05);
     staticGain.gain.setTargetAtTime(staticLevel * 0.16, t, 0.05);
     var wg = (signal > 0.04 && signal < 0.8) ? 0.02 * Math.sin(signal * Math.PI) : 0;
     whistleGain.gain.setTargetAtTime(wg, t, 0.05);
@@ -304,6 +323,7 @@
     powerDown: powerDown, powerUp: powerUp, theme: theme, setMuted: setMuted, generator: generator, weather: weather,
     isMuted: function () { return muted; },
     hasVoices: function () { return manifest.vo.length > 0; },
+    clarity: function () { return clarityNow; },
     speaking: function () { return !!current; },
     /* A MediaStream of the final mix, for capturing gameplay audio. */
     tap: function () { var d = ctx.createMediaStreamDestination(); outNode.connect(d); return d.stream; }

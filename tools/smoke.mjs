@@ -121,6 +121,16 @@ const runs = {
     g.tune('tob'); g.hear(); assert(g.G.S.at.tob === 't_menu', 'second run intro');
   }
 };
+runs['push-to-talk matching picks the right reply or refuses'] = function (g) {
+  const m = g.G.match, o = ["Because the lighthouse says so. That's an order.", 'Three crew, failing pumps, ten minutes to clear the Gap. Then the lamp is yours.', "Please, Captain. They'll drown."];
+  assert(m(['three crew failing pumps ten minutes'], o) === 1, 'numbers');
+  assert(m(['please captain they will drown'], o) === 2, 'plead');
+  assert(m(["that's an order"], o) === 0, 'order');
+  assert(m(['option two'], o) === 1 && m(['three'], o) === 2, 'by number');
+  assert(m(['what a lovely evening'], o) === -1, 'nonsense refused');
+  assert(m(['take the south gap'], ['Take the South Gap. The lamp will be on it.', 'Go north. The Channel is safer.']) === 0, 'south');
+  assert(m(['go north'], ['Take the South Gap. The lamp will be on it.', 'Go north. The Channel is safer.']) === 1, 'north');
+};
 let fail = 0;
 for (const [name, fn] of Object.entries(runs)) {
   const g = makeGame();

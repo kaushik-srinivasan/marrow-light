@@ -68,6 +68,7 @@
     $('lampN').classList.toggle('on', S.lamp === 'north'); $('lampS').classList.toggle('on', S.lamp === 'south');
     $('standdown').hidden = !(G.phase === 'play' && Story.canStandDown(S));
     $('wait').hidden = G.phase !== 'play' || S.over;
+    $('talk').hidden = !SpeechRec || G.phase !== 'play' || S.over;
     if (G.phase === 'play') Sound.generator(left / Story.MAX_TX);
   }
 
@@ -104,6 +105,43 @@
     G.lastWord = null; G.shownKey = '';
     drainEvents(); hud();
   }
+
+  // ---------- answering aloud (optional) ----------
+  var STOP = ' a an the i you is it to of and that this on in for your my me be are will '.split(' ');
+  function words(s) { return s.toLowerCase().replace(/[^a-z0-9' ]/g, ' ').split(/\s+/).filter(function (w) { return w && STOP.indexOf(w) < 0; }); }
+  /* Which reply did the player say? Returns an index, or -1 when it is not clear enough. */
+  function matchChoice(heard, options) {
+    var said = [].concat(heard).join(' '), hw = words(said), best = -1, bs = 0, second = 0;
+    var num = { one: 0, first: 0, '1': 0, two: 1, second: 1, '2': 1, three: 2, third: 2, '3': 2 };
+    if (hw.length <= 3) for (var k = 0; k < hw.length; k++) if (num[hw[k]] != null && num[hw[k]] < options.length && /^(option |number |reply )?(one|two|three|first|second|third|1|2|3)$/.test(said.toLowerCase().trim())) return num[hw[k]];
+    options.forEach(function (o, i) {
+      var ow = words(o), hit = 0;
+      ow.forEach(function (w) { if (hw.indexOf(w) >= 0) hit++; });
+      var sc = !ow.length ? 0 : (hit >= 2 || ow.length <= 2) ? hit / Math.min(ow.length, Math.max(hw.length, 2)) : hit / ow.length;
+      if (sc > bs) { second = bs; bs = sc; best = i; } else if (sc > second) second = sc;
+    });
+    return (bs >= 0.34 && bs - second >= 0.12) ? best : -1;
+  }
+  G.match = matchChoice;
+  var SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition, recog = null;
+  function talkStart() {
+    if (!SpeechRec || recog || G.phase !== 'play' || G.line || !G.shownFor) return;
+    var st = G.shownFor, cs = Story.choices(G.S, st);
+    if (!cs.length) return;
+    try {
+      recog = new SpeechRec(); recog.lang = 'en-GB'; recog.interimResults = false; recog.maxAlternatives = 4;
+      recog.onresult = function (e) {
+        var alts = []; for (var i = 0; i < e.results[0].length; i++) alts.push(e.results[0][i].transcript);
+        var now = Story.choices(G.S, st), idx = (G.shownFor === st) ? matchChoice(alts, now.map(function (c) { return c.t; })) : -1;
+        if (idx >= 0) { toast('You said: \u201c' + alts[0] + '\u201d', 'good'); pick(st, idx, now[idx].t); }
+        else toast('Heard \u201c' + alts[0] + '\u201d. Not sure which reply that was: say it again or use the buttons.', '');
+      };
+      recog.onerror = function (e) { toast(e.error === 'not-allowed' ? 'Microphone blocked. The buttons work the same.' : 'Could not hear that. The buttons work the same.', ''); };
+      recog.onend = function () { recog = null; $('talk').classList.remove('live'); };
+      recog.start(); $('talk').classList.add('live'); Sound.click(660);
+    } catch (err) { recog = null; }
+  }
+  function talkStop() { if (recog) { try { recog.stop(); } catch (err) {} } }
 
   // ---------- lines ----------
   function startLine(st, p) {
@@ -239,6 +277,8 @@
         if (G.line.started) {
           var n = Math.floor(G.line.text.length * Math.min(1, (G.t - G.line.t0) / Math.max(0.5, G.line.dur - 0.4)));
           if (ls > 0.3) $('line').textContent = G.line.text.slice(0, n);
+          var weak = ls < 0.86, wl = whoLabel(G.line.st) + (weak ? '  \u00b7  WEAK SIGNAL, FINE-TUNE THE DIAL' : '');
+          if ($('who').textContent !== wl) $('who').textContent = wl;
         }
         if (ls < 0.2) { G.lostT += dt; if (G.lostT > 0.7) dropLine(); } else G.lostT = 0;
       } else {
@@ -373,6 +413,9 @@
   $('lampN').onclick = function () { setLamp('north'); };
   $('lampS').onclick = function () { setLamp('south'); };
   $('wait').onclick = passTime;
+  $('talk').addEventListener('pointerdown', function (e) { e.preventDefault(); talkStart(); });
+  $('talk').addEventListener('pointerup', talkStop); $('talk').addEventListener('pointerleave', talkStop);
+  document.addEventListener('keyup', function (e) { if (e.key === 'v' || e.key === 'V') talkStop(); });
   $('standdown').onclick = function () { beginEnd(true); };
   $('sub').onclick = function () { if (G.phase === 'play') skipLine(); };
   $('begin').onclick = begin;
@@ -389,6 +432,7 @@
     var step = e.shiftKey ? 0.12 : 0.45;
     if (e.key === 'ArrowLeft') { setPos(G.pos - step); e.preventDefault(); }
     else if (e.key === 'ArrowRight') { setPos(G.pos + step); e.preventDefault(); }
+    else if ((e.key === 'v' || e.key === 'V') && !e.repeat) talkStart();
     else if (e.key === 'l' || e.key === 'L') setLamp(G.S.lamp === 'north' ? 'south' : 'north');
     else if (e.key === ' ') { e.preventDefault(); skipLine(); }
     else if (e.key >= '1' && e.key <= '4') { var bt = $('choices').children[+e.key - 1]; if (bt) bt.click(); }
