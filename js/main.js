@@ -144,7 +144,7 @@
       recog.onerror = function (e) { answered = true; toast(e.error === 'not-allowed' ? 'Microphone blocked. The buttons work the same.' : 'Could not hear that. The buttons work the same.', ''); };
       recog.onend = function () { recog = null; $('talk').classList.remove('live'); if (!answered) toast('Did not catch that. Say it again, or use the buttons.', ''); };
       recog.start(); $('talk').classList.add('live'); Sound.click(660);
-    } catch (err) { recog = null; }
+    } catch (err) { recog = null; $('talk').classList.remove('live'); toast('Speech input is not available here. The buttons work the same.', ''); }
   }
   function talkStop() { if (recog) { try { recog.stop(); } catch (err) {} } }
 
