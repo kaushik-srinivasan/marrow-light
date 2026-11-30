@@ -92,6 +92,8 @@
     if (who && CAST[who]) {
       g.save(); g.globalAlpha = 0.25 + 0.75 * s;
       if (s < 0.95) g.translate(Math.sin(t * 37) * (1 - s) * 3, 0);
+      var sway = { tob: 0.5, ada: 1.6, hal: 0.35, nell: 2.2, unknown: 0 }[who] || 0;   // how much their world is moving
+      g.translate(60, 140); g.rotate(Math.sin(t * 1.3 + sway) * 0.012 * sway); g.translate(-60, -140 + Math.sin(t * 1.9) * 0.9 + (talking ? Math.sin(t * 11) * 0.5 : 0));
       CAST[who](g, t, talking && s > 0.4);
       g.restore();
     } else {
@@ -107,8 +109,73 @@
     g.fillStyle = 'rgba(5,8,11,0.82)'; g.fillRect(0, 118, 120, 22);
     g.fillStyle = 'rgba(232,190,120,' + (0.45 + 0.55 * s) + ')'; g.font = '600 9.5px ui-monospace, Consolas, monospace'; g.textAlign = 'center'; g.fillText(p[0], 60, 128);
     g.fillStyle = 'rgba(160,176,186,' + (0.4 + 0.5 * s) + ')'; g.font = 'italic 8.5px Georgia, serif'; g.fillText(p[1], 60, 137);
-    g.strokeStyle = 'rgba(232,190,120,' + (0.25 + 0.45 * s) + ')'; g.lineWidth = 1.5; g.strokeRect(0.75, 0.75, 118.5, 138.5);
+    var pulse = talking && s > 0.4 ? 0.3 + 0.3 * Math.abs(Math.sin(t * 6)) : 0;
+    g.strokeStyle = 'rgba(' + (232 + 23 * pulse | 0) + ',' + (190 + 40 * pulse | 0) + ',' + (120 + 60 * pulse | 0) + ',' + Math.min(1, 0.25 + 0.45 * s + pulse) + ')'; g.lineWidth = 1.5 + pulse * 2; g.strokeRect(0.75, 0.75, 118.5, 138.5);
     g.setTransform(1, 0, 0, 1, 0, 0);
   }
-  root.Portraits = { draw: draw };
+  // ---------- station panels: a glimpse of where each voice is coming from (200 x 120) ----------
+  function rainIn(g, t, n, x0, y0, w, h, a) { g.strokeStyle = 'rgba(190,215,235,' + a + ')'; g.lineWidth = 0.8; g.beginPath(); for (var i = 0; i < n; i++) { var x = x0 + ((i * 37.7 + t * 90) % w), y = y0 + ((i * 53.3 + t * 260) % h); g.moveTo(x, y); g.lineTo(x - 2, y + 7); } g.stroke(); }
+  var PANEL = {
+    tob: function (g, t) {                               // the shore station: a lamp, a telephone set, a crutch
+      var w = g.createLinearGradient(0, 0, 0, 120); w.addColorStop(0, '#1d1712'); w.addColorStop(1, '#0c0a08'); g.fillStyle = w; g.fillRect(0, 0, 200, 120);
+      g.fillStyle = '#0a1620'; g.fillRect(118, 14, 66, 50); rainIn(g, t, 16, 118, 14, 66, 50, 0.35);
+      g.strokeStyle = '#3a2c1c'; g.lineWidth = 3; g.strokeRect(118, 14, 66, 50); g.beginPath(); g.moveTo(151, 14); g.lineTo(151, 64); g.stroke();
+      var fl = 0.85 + 0.15 * Math.sin(t * 9) * Math.sin(t * 2.3), cone = g.createRadialGradient(52, 44, 2, 52, 60, 80); cone.addColorStop(0, 'rgba(255,206,130,' + 0.75 * fl + ')'); cone.addColorStop(1, 'rgba(255,206,130,0)'); g.fillStyle = cone; g.fillRect(0, 0, 200, 120);
+      poly(g, [38, 40, 66, 40, 60, 26, 44, 26], '#b5732c'); g.fillStyle = '#2a2018'; g.fillRect(51, 40, 2.4, 38);
+      g.fillStyle = '#231a12'; g.fillRect(0, 78, 200, 42); g.fillStyle = 'rgba(255,206,130,0.25)'; g.fillRect(0, 78, 200, 1);
+      g.fillStyle = '#0d0d0f'; g.fillRect(84, 62, 34, 16); ell(g, 101, 60, 15, 4, '#0d0d0f'); ell(g, 101, 70, 5, 5, '#3a3a40');     // telephone set
+      line(g, [168, 118, 176, 70, 170, 66, 182, 66], '#5a4630', 3);                                                              // the crutch
+      line(g, [20, 78, 20, 96, 60, 96], 'rgba(232,190,120,0.35)', 1); g.fillStyle = 'rgba(240,232,214,0.8)'; g.fillRect(126, 84, 34, 22); line(g, [130, 90, 156, 90, 130, 95, 152, 95, 130, 100, 148, 100], '#3a3028', 0.8);
+    },
+    ada: function (g, t, S) {                            // the wheelhouse of a boat that is losing
+      var tilt = Math.sin(t * 1.2) * 0.09 + 0.05; g.fillStyle = '#0b1318'; g.fillRect(0, 0, 200, 120);
+      g.save(); g.translate(100, 60); g.rotate(tilt); g.fillStyle = '#0d2230'; g.fillRect(-140, -6 + Math.sin(t * 0.9) * 5, 280, 120);
+      g.strokeStyle = 'rgba(210,230,238,0.5)'; g.lineWidth = 1.2; g.beginPath(); for (var x = -130; x < 130; x += 6) g.lineTo(x, -6 + Math.sin(t * 0.9) * 5 + Math.sin(x * 0.09 + t * 3) * 2.4); g.stroke(); g.restore();
+      rainIn(g, t, 22, 0, 0, 200, 70, 0.4);
+      g.fillStyle = '#131a1e'; g.fillRect(0, 0, 200, 12); g.fillRect(0, 0, 12, 120); g.fillRect(188, 0, 12, 120); g.fillRect(96, 0, 7, 78);   // window frames
+      g.fillStyle = '#1b2327'; g.fillRect(0, 74, 200, 46);
+      g.save(); g.translate(64, 86); g.rotate(Math.sin(t * 1.6) * 0.5); g.strokeStyle = '#8a5a2a'; g.lineWidth = 3; g.beginPath(); g.arc(0, 0, 17, 0, TAU); g.stroke(); for (var k = 0; k < 6; k++) { g.rotate(TAU / 6); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -22); g.stroke(); } g.restore();
+      var lx = 150 + Math.sin(t * 1.2) * 9; line(g, [150, 12, lx, 34], '#3a3a3a', 1); var lg = g.createRadialGradient(lx, 38, 1, lx, 38, 38); lg.addColorStop(0, 'rgba(255,214,130,0.85)'); lg.addColorStop(1, 'rgba(255,214,130,0)'); g.fillStyle = lg; g.fillRect(100, 0, 100, 90); ell(g, lx, 38, 4, 5, '#ffe6aa');
+      var lvl = 106 - (S && S.ada.route === 'north' ? 12 : 0) + Math.sin(t * 1.5) * 2; g.fillStyle = 'rgba(30,70,86,0.82)'; g.beginPath(); g.moveTo(0, 120); g.lineTo(0, lvl); for (x = 0; x <= 200; x += 10) g.lineTo(x, lvl + Math.sin(x * 0.07 + t * 2.4) * 2.5 + (x - 100) * tilt * 0.2); g.lineTo(200, 120); g.fill();   // water in the boat
+    },
+    hal: function (g, t, S) {                            // the ferry's bridge: brass, glass, and a compass that has lost north
+      g.fillStyle = '#0c1118'; g.fillRect(0, 0, 200, 120);
+      for (var i = 0; i < 5; i++) { g.fillStyle = '#0a1a26'; g.fillRect(8 + i * 38, 10, 32, 34); } rainIn(g, t, 20, 8, 10, 186, 34, 0.35);
+      if (Math.sin(t * 0.7) > 0.97) { g.fillStyle = 'rgba(200,220,255,0.5)'; g.fillRect(8, 10, 186, 34); }
+      g.fillStyle = '#151c26'; g.fillRect(0, 48, 200, 72); g.fillStyle = 'rgba(201,162,58,0.5)'; g.fillRect(0, 48, 200, 1.2);
+      var cx = 100, cy = 82; ell(g, cx, cy, 30, 30, '#2a2110'); ell(g, cx, cy, 26, 26, '#e9e2c9'); g.strokeStyle = '#c9a23a'; g.lineWidth = 2.5; g.beginPath(); g.arc(cx, cy, 28, 0, TAU); g.stroke();
+      for (i = 0; i < 16; i++) { var a = i * TAU / 16; line(g, [cx + Math.cos(a) * 21, cy + Math.sin(a) * 21, cx + Math.cos(a) * (i % 4 ? 24 : 25.5), cy + Math.sin(a) * (i % 4 ? 24 : 25.5)], '#3a3028', i % 4 ? 0.7 : 1.4); }
+      var spin = (S && S.hal.done === 'home') ? -1.57 + Math.sin(t * 2) * 0.05 : t * 2.6 + Math.sin(t * 0.9) * 2.5;      // the needle hunts until she is home
+      g.save(); g.translate(cx, cy); g.rotate(spin); poly(g, [0, -3, 20, 0, 0, 3], '#b3262a'); poly(g, [0, -3, -20, 0, 0, 3], '#1c2430'); g.restore(); ell(g, cx, cy, 2.4, 2.4, '#c9a23a');
+      g.fillStyle = '#c9a23a'; g.fillRect(30, 66, 5, 40); ell(g, 32.5, 64, 9, 9, '#2a2110'); g.strokeStyle = '#c9a23a'; g.lineWidth = 1.5; g.beginPath(); g.arc(32.5, 64, 9, 0, TAU); g.stroke(); line(g, [32.5, 64, 32.5 + Math.cos(-1.1) * 13, 64 + Math.sin(-1.1) * 13], '#c9a23a', 2.5);   // engine telegraph
+      for (i = 0; i < 3; i++) { g.fillStyle = 'rgba(255,214,130,' + (0.5 + 0.4 * Math.sin(t * 3 + i * 2)) + ')'; g.fillRect(152 + i * 12, 70, 7, 5); g.fillStyle = 'rgba(125,255,184,0.6)'; g.fillRect(152 + i * 12, 82, 7, 5); }
+    },
+    nell: function (g, t) {                              // a skiff, a torch, rocks louder than they are visible
+      var s = g.createLinearGradient(0, 0, 0, 120); s.addColorStop(0, '#050a12'); s.addColorStop(1, '#0a1a26'); g.fillStyle = s; g.fillRect(0, 0, 200, 120);
+      poly(g, [0, 78, 14, 30, 30, 62, 44, 18, 66, 78], '#020406'); poly(g, [140, 78, 156, 34, 170, 58, 186, 22, 200, 50, 200, 78], '#020406');
+      var sw = Math.sin(t * 1.4) * 5; g.fillStyle = '#0c2433'; g.beginPath(); g.moveTo(0, 120); g.lineTo(0, 76 + sw); for (var x = 0; x <= 200; x += 8) g.lineTo(x, 76 + Math.sin(x * 0.06 + t * 1.8) * 4 + sw * Math.cos(x * 0.02)); g.lineTo(200, 120); g.fill();
+      for (var k = 0; k < 5; k++) { var ph = (t * 0.5 + k * 0.23) % 1; g.fillStyle = 'rgba(220,235,242,' + (0.5 - ph * 0.5) + ')'; ell(g, 30 + k * 6 - ph * 8, 74 - ph * 22, 1.6, 1.6, g.fillStyle); ell(g, 164 + k * 5 + ph * 8, 72 - ph * 26, 1.6, 1.6, g.fillStyle); }
+      g.save(); g.translate(100, 86 + sw * 0.8); g.rotate(Math.sin(t * 1.4 + 0.8) * 0.13);
+      poly(g, [-34, -4, 34, -8, 26, 8, -26, 8], '#5a4026'); line(g, [-34, -4, 34, -8], '#8a6a44', 1.6);
+      poly(g, [-5, -6, 5, -6, 4, -20, -4, -20], '#d2552b'); ell(g, 0, -25, 5, 5.5, '#e2b494'); poly(g, [-6, -27, 6, -27, 5, -33, -5, -33], '#b3262a'); ell(g, 0, -34, 2.2, 2.2, '#e9e2c9');
+      var ang = -0.6 + Math.sin(t * 5) * 0.5; line(g, [4, -15, 4 + Math.cos(ang) * 10, -15 + Math.sin(ang) * 10], '#e2b494', 2);
+      var tx = 4 + Math.cos(ang) * 12, ty = -15 + Math.sin(ang) * 12, beam = g.createRadialGradient(tx, ty, 0, tx, ty, 46); beam.addColorStop(0, 'rgba(255,236,170,0.9)'); beam.addColorStop(1, 'rgba(255,236,170,0)'); g.fillStyle = beam; g.beginPath(); g.moveTo(tx, ty); g.arc(tx, ty, 46, ang - 0.35, ang + 0.35); g.closePath(); g.fill(); ell(g, tx, ty, 2, 2, '#fff6d8');
+      line(g, [-20, 2, -44, 12], '#8a6a44', 2);            // the one oar she has left
+      g.restore(); rainIn(g, t, 26, 0, 0, 200, 120, 0.3);
+    }
+  };
+  function panel(g, cw, ch, who, t, signal, S) {
+    var k = Math.min(cw / 200, ch / 120);
+    g.setTransform(k, 0, 0, k, 0, 0);
+    var s = who && PANEL[who] ? Math.max(0, Math.min(1, signal)) : 0;
+    g.fillStyle = '#070d12'; g.fillRect(0, 0, 200, 120);
+    if (s > 0) { g.save(); g.globalAlpha = 0.2 + 0.8 * s; if (s < 0.95) g.translate(Math.sin(t * 31) * (1 - s) * 4, 0); PANEL[who](g, t, S); g.restore(); }
+    else { g.fillStyle = 'rgba(125,255,184,0.22)'; g.font = '600 9px ui-monospace, Consolas, monospace'; g.textAlign = 'center'; g.fillText(who === 'unknown' ? 'CARRIER TOO WEAK FOR A PICTURE' : 'NO CARRIER', 100, 62); }
+    var n = Math.floor(120 * (1 - s) + 8);
+    for (var i = 0; i < n; i++) { g.fillStyle = 'rgba(200,230,220,' + (0.08 + 0.3 * Math.random() * (1 - s * 0.8)) + ')'; g.fillRect(Math.random() * 200, Math.random() * 120, 1 + Math.random() * 9, 1); }
+    g.fillStyle = 'rgba(0,0,0,0.14)'; for (i = 0; i < 120; i += 3) g.fillRect(0, i, 200, 1);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+  }
+
+  root.Portraits = { draw: draw, panel: panel };
 })(window);

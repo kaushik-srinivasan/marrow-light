@@ -8,7 +8,15 @@
   var manifest = { vo: [], sfx: [] }, buffers = {}, loading = {};
   var current = null, muted = false, themeNodes = null, outNode = null;
   var genSrc = null, genGain = null, rainGain = null, seaGain = null;
-  var cleanGain = null, roughGain = null, clarityNow = 1;
+  var cleanGain = null, roughGain = null, clarityNow = 1, voiceIn = null, toneLow = null, tonePeak = null, toneHigh = null;
+  /* Each station's radio set has its own colour, so the four voices are easy to tell apart by ear:
+     rate = pitch and pace, low = low-shelf dB at 240 Hz, peak = [Hz, dB], hp = high-pass Hz. */
+  var TONE = {
+    tob: { rate: 1.0, low: 4, peak: [900, 0], hp: 120 },        // shore station: a full, warm landline
+    ada: { rate: 1.03, low: -3, peak: [1900, 6], hp: 260 },     // small trawler set: mid-forward and urgent
+    hal: { rate: 0.95, low: 6, peak: [500, 3], hp: 90 },        // the ferry's big set: deep and unhurried
+    nell: { rate: 1.07, low: -9, peak: [2700, 5], hp: 520 }     // a toy set: thin, bright and small
+  };
   var BASE = { tob: 104, ada: 196, hal: 82, nell: 330 };
 
   function noiseBuffer(seconds, brown) {
@@ -43,6 +51,11 @@
     //   rough = the same voice off-frequency (narrow, overdriven, fluttering)
     // setTuning() crossfades between them, so fine-tuning the dial is something you can hear.
     voiceBus = ctx.createGain();
+    voiceIn = ctx.createGain();
+    toneHigh = ctx.createBiquadFilter(); toneHigh.type = 'highpass'; toneHigh.frequency.value = 120;
+    toneLow = ctx.createBiquadFilter(); toneLow.type = 'lowshelf'; toneLow.frequency.value = 240;
+    tonePeak = ctx.createBiquadFilter(); tonePeak.type = 'peaking'; tonePeak.Q.value = 1.1;
+    voiceIn.connect(toneHigh); toneHigh.connect(toneLow); toneLow.connect(tonePeak); tonePeak.connect(voiceBus);
     voiceGain = ctx.createGain(); voiceGain.gain.value = 0; voiceGain.connect(master);
     var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
     var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400;
@@ -160,7 +173,7 @@
     var osc = ctx.createOscillator(); osc.type = 'sawtooth';
     var form = ctx.createBiquadFilter(); form.type = 'bandpass'; form.frequency.value = base * 5; form.Q.value = 1.2;
     var g = ctx.createGain(); g.gain.value = 0;
-    osc.connect(form); form.connect(g); g.connect(voiceBus);
+    osc.connect(form); form.connect(g); g.connect(voiceIn);
     for (var i = 0; i < text.length; i++) {
       var ch = text.charCodeAt(i), c = text[i];
       if (c === ' ') { g.gain.setValueAtTime(0, t); t += 0.035; continue; }
@@ -181,14 +194,17 @@
   /* Speak a line. opts.onStart(duration) fires when audio begins, opts.onEnd() when it completes. */
   function speak(id, text, st, opts) {
     stop();
-    var h = { id: id, cancelled: false, src: null, timer: null };
+    var tone = TONE[st] || TONE.tob;
+    var h = { id: id, cancelled: false, src: null, timer: null, rate: tone.rate };
     current = h;
+    toneHigh.frequency.setTargetAtTime(tone.hp, ctx.currentTime, 0.02); toneLow.gain.setTargetAtTime(tone.low, ctx.currentTime, 0.02);
+    tonePeak.frequency.setTargetAtTime(tone.peak[0], ctx.currentTime, 0.02); tonePeak.gain.setTargetAtTime(tone.peak[1], ctx.currentTime, 0.02);
     function begin(buf) {
       if (h.cancelled) return;
       var dur;
       if (buf) {
-        var s = ctx.createBufferSource(); s.buffer = buf; s.connect(voiceBus); s.start(ctx.currentTime + 0.05);
-        h.src = s; dur = buf.duration + 0.1;
+        var s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = h.rate; s.connect(voiceIn); s.start(ctx.currentTime + 0.05);
+        h.src = s; dur = buf.duration / h.rate + 0.1;
       } else {
         var b = blipVoice(text, st); h.src = b.node; dur = b.duration;
       }
@@ -220,7 +236,7 @@
     voiceGain.gain.setTargetAtTime(Math.min(1, signal * 1.5), t, 0.05);
     cleanGain.gain.setTargetAtTime(c, t, 0.06);
     roughGain.gain.setTargetAtTime((1 - c) * 0.55, t, 0.06);
-    if (current && current.src && current.src.playbackRate) current.src.playbackRate.setTargetAtTime(1 + (1 - c) * 0.035 * Math.sin(t * 7.3), t, 0.05);
+    if (current && current.src && current.src.playbackRate) current.src.playbackRate.setTargetAtTime((current.rate || 1) * (1 + (1 - c) * 0.035 * Math.sin(t * 7.3)), t, 0.05);
     staticGain.gain.setTargetAtTime(staticLevel * 0.16, t, 0.05);
     var wg = (signal > 0.04 && signal < 0.8) ? 0.02 * Math.sin(signal * Math.PI) : 0;
     whistleGain.gain.setTargetAtTime(wg, t, 0.05);

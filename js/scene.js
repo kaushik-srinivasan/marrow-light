@@ -372,8 +372,14 @@
       if (power > 0.3 && dawn < 0.6) { g.strokeStyle = 'rgba(200,210,220,0.14)'; g.lineWidth = 1; g.beginPath(); for (k = 0; k < 2; k++) { g.moveTo(857 + k * 6, H - 39); g.bezierCurveTo(853 + k * 6 + Math.sin(t * 1.4 + k) * 4, H - 48, 862 + k * 6 + Math.sin(t * 1.1 + k) * 4, H - 54, 858 + k * 6, H - 64); } g.stroke(); }
       // names on the glass
       g.font = '600 10.5px ui-monospace, Consolas, monospace'; g.textAlign = 'center';
-      g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * north) + ')'; g.fillText('NORTH CHANNEL', NORTH_X, H - 34);
-      g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * clamp(south)) + ')'; g.fillText('SOUTH GAP', SOUTH_X, H - 34);
+      var la = clamp(1 - dawn * 2.2);          // the names fade out with the night
+      g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * north) * la + ')'; g.fillText('NORTH CHANNEL', NORTH_X, H - 34);
+      g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * clamp(south)) * la + ')'; g.fillText('SOUTH GAP', SOUTH_X, H - 34);
+      // transmitting: rings leave the microphone on the sill and the lamp housing answers
+      if (v.tx != null && v.tx < 1.6) {
+        for (k = 0; k < 4; k++) { var tp = v.tx - k * 0.22; if (tp < 0 || tp > 1) continue; g.strokeStyle = 'rgba(255,106,85,' + (0.85 * (1 - tp)) + ')'; g.lineWidth = 1.6; g.beginPath(); g.arc(71, H - 48, 6 + tp * 70, -2.5, -0.6); g.stroke(); }
+        g.fillStyle = 'rgba(255,106,85,' + clamp(1.4 - v.tx) + ')'; g.beginPath(); g.arc(71, H - 56, 2.2, 0, TAU); g.fill();
+      }
     }
     if (power < 1) { g.fillStyle = 'rgba(0,0,0,' + (1 - power) * 0.55 + ')'; g.fillRect(0, 0, W, H); }
   }

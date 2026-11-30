@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var scene = $('scene').getContext('2d'), dial = $('dial').getContext('2d'), scope = $('scope').getContext('2d'), portrait = $('portrait').getContext('2d');
+  var scene = $('scene').getContext('2d'), dial = $('dial').getContext('2d'), scope = $('scope').getContext('2d'), portrait = $('portrait').getContext('2d'), stpanel = $('stpanel').getContext('2d');
   /* Size a canvas's pixel buffer to its on-screen size (capped), and return the scale from logical units. */
   function fit(cv, lw, lh, cap) {
     var dpr = Math.min(window.devicePixelRatio || 1, 2), cw = cv.clientWidth || lw;
@@ -92,13 +92,15 @@
   function pick(st, i, text) {
     if (G.phase !== 'play' || G.line) return;
     if (!Story.choose(G.S, st, i)) return;
-    Sound.transmit();
+    Sound.transmit(); G.txT = G.t;
+    var spentPip = $('pips').children && $('pips').children[Story.MAX_TX - G.S.tick];
     clearChoices();
     setSub('YOU · MARROW LIGHT', '“' + text + '”', 'you');
     syncDelays();
     G.readyAt[st] = Math.max(G.readyAt[st] || 0, G.t + 1.5);
     G.lastWord = st;
     drainEvents(); hud();
+    var sp = $('pips').children && $('pips').children[Story.MAX_TX - G.S.tick]; if (sp && sp.classList) sp.classList.add('spent');
   }
   function passTime() {
     if (G.phase !== 'play' || G.S.over) return;
@@ -185,6 +187,9 @@
   function showEnd() {
     var F = Story.finalize(G.S);
     G.phase = 'end';
+    var appEl = $('app'); if (appEl.classList) appEl.classList.add('ended');
+    var sr = $('scene').getBoundingClientRect ? $('scene').getBoundingClientRect() : null;
+    if (sr && sr.bottom && $('end').style.setProperty) $('end').style.setProperty('--sceneh', Math.round(sr.bottom) + 'px');
     Sound.powerUp(); Sound.ambience(0.3); Sound.weather(0); Sound.generator(-1); Sound.theme(true, F.key === 'all' || F.key === 'breathing');
     var found = getFound(); if (found.indexOf(F.key) < 0) { found.push(F.key); try { localStorage.setItem('marrow.endings', JSON.stringify(found)); } catch (e) {} }
     $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = '';
@@ -212,6 +217,7 @@
     $('endtitle').className = 'show';
     $('endcount').textContent = 'Endings found: ' + E.found.length + ' of 6' + (E.F.nell === 'unheard' || E.F.nell === 'drift' ? '  ·  There was a fourth signal on the dial.' : '');
     endingsMap(E.found, E.F.key);
+    var ag = $('again'); if (ag.scrollIntoView) setTimeout(function () { try { ag.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 60);
     $('endbtns').hidden = false; $('skipend').hidden = true;
   }
   /* The six ways the night can end. Found ones show their name; the rest show a hint. */
@@ -242,6 +248,7 @@
     Sound.init().then(function () {
       Sound.theme(false); Sound.powerUp(); Sound.ambience(0.5); Sound.weather(1);
       var keep = { reduce: G.reduce, t: G.t, last: G.last };
+      var appEl2 = $('app'); if (appEl2.classList) appEl2.classList.remove('ended'); G.txT = null;
       G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq; G.line = null; G.readyAt = { tob: G.t + 1.6 };
       G.lockT = 0; G.power = 1; G.dawn = 0; G.lastWord = null; G.epi = null; G.hintT = 0; G.hinted = false;
       G.reduce = keep.reduce;
@@ -336,7 +343,8 @@
     } else { Sound.setTuning(0, 0, 300); }
 
     var sk = fit($('scene'), 960, 400); scene.setTransform(sk, 0, 0, sk, 0, 0);
-    Scene.draw(scene, { t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame });
+    Scene.draw(scene, { t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame, tx: G.txT == null ? null : G.t - G.txT });
+    $('onair').classList.toggle('live', G.txT != null && G.t - G.txT < 1.5);
     drawDial(b); drawScope(b, dt); drawPortrait(b);
     $('sig').style.width = Math.round((G.line ? signal(G.line.st) : b.s) * 100) + '%';
     requestAnimationFrame(frame);
@@ -352,6 +360,7 @@
       if (who === 'nell' && !G.S.met.nell) who = 'unknown';
     } else if (G.phase === 'end') { who = 'tob'; sig = 1; talk = !!(G.epi && G.epi.playing); }
     Portraits.draw(portrait, cv.width, cv.height, who, G.t, talk, sig);
+    var pv = $('stpanel'); if (pv.clientWidth !== 0) { fit(pv, 200, 120, 800); Portraits.panel(stpanel, pv.width, pv.height, who, G.t, sig, G.S); }
   }
   function drawDial(b) {
     var dk = fit($('dial'), 960, 84); dial.setTransform(dk, 0, 0, dk, 0, 0);
@@ -378,6 +387,15 @@
     });
     // needle
     x = 30 + G.pos * 9;
+    // tuning eye: a green fan that closes as the signal locks, like the valve sets had
+    var eyeS = G.line ? signal(G.line.st) : b.s, ex = 930, ey = 20, open = (1 - eyeS) * 1.35 + 0.05;
+    g.fillStyle = '#04120b'; g.beginPath(); g.arc(ex, ey, 13, 0, 6.3); g.fill();
+    g.fillStyle = 'rgba(125,255,184,' + (0.55 + 0.4 * eyeS) * lit + ')'; g.beginPath(); g.moveTo(ex, ey); g.arc(ex, ey, 12, Math.PI / 2 + open, Math.PI / 2 - open + 6.283); g.closePath(); g.fill();
+    g.fillStyle = '#04120b'; g.beginPath(); g.arc(ex, ey, 3.2, 0, 6.3); g.fill();
+    g.strokeStyle = 'rgba(232,190,120,' + 0.6 * lit + ')'; g.lineWidth = 1; g.beginPath(); g.arc(ex, ey, 13.5, 0, 6.3); g.stroke();
+    // the band lights up for a moment when you transmit
+    var txp = G.txT != null ? Math.max(0, 1 - (G.t - G.txT) / 1.2) : 0;
+    if (txp > 0) { g.fillStyle = 'rgba(255,120,90,' + 0.22 * txp + ')'; g.fillRect(0, 0, W, H); }
     var glow = g.createRadialGradient(x, 50, 2, x, 50, 60); glow.addColorStop(0, 'rgba(255,90,60,' + (0.22 + 0.4 * b.s) * lit + ')'); glow.addColorStop(1, 'rgba(255,90,60,0)');
     g.fillStyle = glow; g.fillRect(x - 60, 0, 120, H);
     g.fillStyle = shade('#ff5a3c', Math.max(0.4, lit)); g.fillRect(x - 1.5, 40, 3, H - 44);

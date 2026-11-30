@@ -22,7 +22,7 @@ Static files, no build step. From this folder: `python -m http.server 8000` then
 - `js/story.js` - the story graph and rules (pure logic)
 - `js/audio.js` - radio chain, static, storm and music in WebAudio
 - `js/scene.js` - the view from the lantern room: storm, sea, rocks, vessels and lamp, all illustrated in code
-- `js/portraits.js` - the character cards, also illustrated in code
+- `js/portraits.js` - the character cards and the station panels, also illustrated in code
 - `js/main.js` - game loop and interface
 - `tools/sim.mjs` - 60,000 randomised playthroughs: no stuck states, every ending and every line reachable
 - `tools/smoke.mjs` - runs the real game loop headless against a stub DOM
