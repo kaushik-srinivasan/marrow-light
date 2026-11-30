@@ -1,2 +1,32 @@
-# marrow-light
-Marrow Light - a five-minute interactive radio drama played on a marine-band dial. One storm, one lamp, six endings.
+# Marrow Light
+
+A five-minute interactive radio drama played on a marine-band dial.
+
+**Play it:** https://kaushik-srinivasan.github.io/marrow-light/
+
+You are the relief keeper at Marrow Light on the worst night of the year. Turn the dial to find voices in the
+static, answer them, and decide where a single lamp points. Every transmission burns the generator. Six endings.
+
+## Controls
+- Drag the dial, or use the arrow keys (Shift for fine tuning)
+- Click a reply, or press 1-3
+- L or the lamp buttons swing the lamp north or south
+- Space skips a line, M mutes
+
+Headphones recommended. Contains flashing light (lightning; there is a "reduce flashes" option) and people in peril at sea.
+
+## Run locally
+Static files, no build step. From this folder: `python -m http.server 8000` then open http://127.0.0.1:8000/
+
+## How it is made
+- `js/story.js` - the story graph and rules (pure logic)
+- `js/audio.js` - radio chain, static, storm and music in WebAudio
+- `js/scene.js` - the view from the lantern room, drawn procedurally on a canvas
+- `js/main.js` - game loop and interface
+- `tools/sim.mjs` - 60,000 randomised playthroughs: no stuck states, every ending and every line reachable
+- `tools/smoke.mjs` - runs the real game loop headless against a stub DOM
+- `tools/gen_voices.mjs` - the script that generated the voice lines and sound effects
+
+## Credits
+Written, designed and built by Kaushik Srinivasan.
+Voices and sound effects generated with ElevenLabs (elevenlabs.io).

@@ -1,0 +1,3 @@
+.elevenlabs.env
+*.env
+tools/voices.json

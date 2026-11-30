@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marrow Light - a radio story</title>
+<meta name="description" content="One storm. One lamp. A radio full of people who need you. A five-minute interactive radio drama played on a dial.">
+<meta property="og:title" content="Marrow Light">
+<meta property="og:description" content="One storm. One lamp. A radio full of people who need you.">
+<meta property="og:image" content="thumbnail.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<main id="app">
+  <section id="view">
+    <canvas id="scene" width="960" height="400" aria-label="The sea, seen from the lantern room"></canvas>
+    <div id="toast" aria-live="polite"></div>
+    <button id="mute" title="Mute (M)">SOUND ON</button>
+  </section>
+
+  <section id="console">
+    <div id="gauges">
+      <div class="gauge"><span class="lbl">GENERATOR</span><span id="pips"></span></div>
+      <div class="gauge"><span class="lbl">SOUTH GAP</span><span id="tide">OPEN</span></div>
+      <div class="gauge lampbox"><span class="lbl">LAMP</span>
+        <button id="lampN" class="lamp">&#9664; NORTH</button><button id="lampS" class="lamp">SOUTH &#9654;</button>
+      </div>
+    </div>
+
+    <div id="band">
+      <canvas id="dial" width="960" height="84" aria-label="Radio dial. Drag, or use the arrow keys."></canvas>
+    </div>
+
+    <div id="rx">
+      <div id="meter"><canvas id="scope" width="150" height="64"></canvas><div id="sigbar"><i id="sig"></i></div></div>
+      <div id="sub" title="Click or press Space to skip the line">
+        <div id="who">&nbsp;</div>
+        <div id="line"></div>
+      </div>
+    </div>
+
+    <div id="choices"></div>
+    <div id="actions">
+      <button id="wait" title="Burns one unit of generator fuel">Say nothing. Let the night move on. <b>&minus;1</b></button>
+      <button id="standdown" hidden>Both ships are accounted for. End the watch.</button>
+      <span id="keys">drag the dial or &larr; &rarr; (Shift = fine) &middot; 1-3 reply &middot; L lamp &middot; Space skip</span>
+    </div>
+  </section>
+
+  <section id="title" class="overlay">
+    <div class="card">
+      <p class="eyebrow">A RADIO STORY IN ONE STORM</p>
+      <h1>MARROW LIGHT</h1>
+      <p class="tag">One lamp. One dying generator.<br>A dial full of people who need you.</p>
+      <ul class="how">
+        <li><b>Turn the dial</b> to find voices in the static.</li>
+        <li><b>Answer them.</b> Every transmission burns the generator.</li>
+        <li><b>Point the lamp</b> north or south. It cannot be in two places.</li>
+      </ul>
+      <div><button id="begin">BEGIN THE WATCH</button></div>
+      <label class="opt"><input type="checkbox" id="reduce"> Reduce lightning flashes</label>
+      <p class="fine">Headphones recommended &middot; about five minutes &middot; six endings<br><span id="found"></span></p>
+      <p class="fine warn">Contains flashing light (lightning) and people in peril at sea.</p>
+      <p class="fine">By Kaushik Srinivasan &middot; Voices and sound effects generated with <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a> (elevenlabs.io)</p>
+    </div>
+  </section>
+
+  <section id="end" class="overlay" hidden>
+    <div class="card log">
+      <p class="eyebrow">KEEPER&#39;S LOG</p>
+      <div id="loglines"></div>
+      <h2 id="endtitle"></h2>
+      <p class="fine" id="endcount"></p>
+      <div id="endbtns" hidden>
+        <button id="again">KEEP THE WATCH AGAIN</button>
+      </div>
+      <button id="skipend" class="ghost">skip</button>
+      <p class="fine credits" id="credits">Written, designed and built by Kaushik Srinivasan.</p>
+    </div>
+  </section>
+</main>
+<script src="js/story.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+// Headless smoke test of the real game loop (js/main.js) against a stub DOM and stub audio.
+// Plays scripted runs through the actual UI code paths. No browser needed.  node tools/smoke.mjs
+import { createRequire } from 'module';
+import fs from 'fs'; import vm from 'vm'; import path from 'path'; import { fileURLToPath } from 'url';
+const require = createRequire(import.meta.url);
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const noop = new Proxy(function () {}, { get: () => noop, apply: () => noop, set: () => true });
+class El {
+  constructor(id) {
+    this.id = id; this.children = []; this.className = ''; this.textContent = ''; this.hidden = false; this.style = {}; this.checked = false; this._h = {}; this.parentNode = null;
+    const self = this;
+    this.classList = {
+      add: c => { if (!self.className.split(' ').includes(c)) self.className += ' ' + c; },
+      remove: c => { self.className = self.className.split(' ').filter(x => x !== c).join(' '); },
+      toggle: (c, on) => on ? self.classList.add(c) : self.classList.remove(c),
+      contains: c => self.className.split(' ').includes(c)
+    };
+  }
+  set innerHTML(v) { this._html = v; if (v === '') { this.children = []; this.textContent = ''; } }
+  get innerHTML() { return this._html || ''; }
+  get firstChild() { return this.children[0]; }
+  appendChild(c) { if (c instanceof El) { c.parentNode = this; this.children.push(c); } else this.textContent += c.text; return c; }
+  removeChild(c) { this.children = this.children.filter(x => x !== c); }
+  addEventListener(k, f) { this._h[k] = f; }
+  click() { if (this.onclick) this.onclick(); }
+  getContext() { return noop; }
+  getBoundingClientRect() { return { left: 0, width: 960 }; }
+  setPointerCapture() {}
+}
+function makeGame() {
+  const els = {}; let now = 0; const speaking = { cur: null }; let raf = null; const keyH = {};
+  const document = {
+    getElementById: id => els[id] || (els[id] = new El(id)), createElement: () => new El(),
+    createTextNode: t => ({ text: t }), addEventListener: (k, f) => { keyH[k] = f; }
+  };
+  const Sound = new Proxy({
+    init: () => ({ then: f => f() }), isMuted: () => false, hasVoices: () => false, speaking: () => !!speaking.cur,
+    speak(id, text, st, o) { const d = Math.max(1, text.length * 0.05); speaking.cur = { id, end: now + d, o }; if (o.onStart) o.onStart(d); return {}; },
+    stop() { speaking.cur = null; }
+  }, { get: (t, k) => t[k] || (() => {}) });
+  const store = {};
+  const win = {
+    document, Sound, console, Math, JSON,
+    localStorage: { getItem: k => store[k] || null, setItem: (k, v) => { store[k] = v; } },
+    requestAnimationFrame: f => { raf = f; }, setTimeout: () => 0, clearTimeout: () => {}
+  };
+  win.window = win; win.Story = require('../js/story.js');
+  vm.createContext(win);
+  for (const f of ['scene.js', 'main.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), win, { filename: f });
+  const G = win.__game, $ = document.getElementById;
+  const api = {
+    G, $, Story: win.Story,
+    step(sec) {
+      const n = Math.ceil(sec * 30);
+      for (let i = 0; i < n; i++) {
+        now += 1 / 30; const f = raf; raf = null; f(now * 1000);
+        if (speaking.cur && now >= speaking.cur.end) { const c = speaking.cur; speaking.cur = null; if (c.o.onEnd) c.o.onEnd(); }
+      }
+    },
+    tune(st) { G.pos = win.Story.STATIONS[st].freq; api.step(1); },
+    hear(max = 60) { let t = 0, idle = 0; while ((G.line || !$('choices').children.length) && t < max) { api.step(0.5); t += 0.5; idle = G.line ? 0 : idle + 1; if (idle > 6) break; } },
+    say(st, needle) {
+      api.tune(st); api.hear();
+      const b = $('choices').children.find(c => c.textContent.includes(needle));
+      if (!b) throw new Error('no choice "' + needle + '" on ' + st + ' at ' + G.S.at[st] + '; have: ' + $('choices').children.map(c => c.textContent).join(' | ') + '; sub: ' + $('line').textContent);
+      b.click(); api.step(2); api.hear(); return $('who').textContent + ': ' + $('line').textContent;
+    },
+    key(k, shift) { keyH.keydown({ key: k, shiftKey: !!shift, preventDefault() {} }); },
+    finish() {
+      let t = 0; while (G.phase !== 'end' && t < 60) { api.step(0.5); t += 0.5; }
+      t = 0; while (!(G.epi && G.epi.done) && t < 200) { api.step(0.5); t += 0.5; }
+      return $('endtitle').textContent;
+    }
+  };
+  $('begin').click(); api.step(0.2);
+  return api;
+}
+const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); };
+const runs = {
+  'perfect: everyone home'(g) {
+    g.tune('tob'); g.hear(); assert(g.G.S.at.tob === 't_menu', 'intro heard');
+    g.tune('nell'); g.hear(); assert(g.G.S.nell.found, 'nell found');
+    g.$('lampS').click(); assert(g.G.S.lamp === 'south', 'lamp south');
+    g.say('ada', 'South Gap'); g.say('hal', 'hold offshore'); g.say('hal', 'Three crew');
+    g.say('ada', 'child adrift'); g.say('tob', 'Which approach');
+    g.tune('ada'); g.hear(); assert(g.G.S.nell.done === 'ada', 'nell aboard: ' + g.G.S.at.ada);
+    g.key('l'); assert(g.G.S.lamp === 'north', 'L key flips lamp');
+    g.say('hal', 'Come in'); g.$('wait').click(); g.step(1); g.$('wait').click(); g.step(1);
+    assert(!g.$('standdown').hidden, 'stand down offered'); g.$('standdown').click();
+    assert(g.finish() === 'ALL HANDS HOME', 'title ' + g.$('endtitle').textContent);
+    assert(g.$('loglines').children.length === 5 && !g.$('endbtns').hidden, 'epilogue complete');
+  },
+  'silence: generator runs out'(g) {
+    g.tune('tob'); g.hear();
+    for (let i = 0; i < 9; i++) { g.$('wait').click(); g.step(0.6); }
+    assert(g.G.S.over, 'over'); assert(g.finish() === "WREN'S LUCK", 'title ' + g.$('endtitle').textContent);
+  },
+  'ferry first, fourth signal missed'(g) {
+    g.tune('tob'); g.hear(); g.say('hal', 'Come in'); g.say('ada', 'South Gap');
+    g.tune('tob'); g.$('wait').click(); g.step(1); assert(g.G.S.hal.done === 'home', 'halcyon home ' + JSON.stringify(g.G.S.hal));
+    g.$('lampS').click(); g.say('ada', 'holding the lamp'); assert(g.G.S.ada.done === 'home', 'ada home');
+    g.$('standdown').click(); assert(g.finish() === 'THE FOURTH SIGNAL', 'title ' + g.$('endtitle').textContent);
+  },
+  'ordered about: north reef, last word then blackout'(g) {
+    g.tune('tob'); g.hear(); g.$('lampS').click();
+    g.say('hal', 'hold offshore'); g.say('hal', "That's an order"); g.say('ada', 'South Gap');
+    g.say('tob', 'Which approach'); g.say('ada', 'holding the lamp'); assert(g.G.S.hal.done === 'aground', 'aground ' + JSON.stringify(g.G.S.hal));
+    g.say('tob', 'ferry captain'); g.say('tob', 'anyone else'); assert(g.G.S.knows.nell, 'hint');
+    for (let i = 0; i < 3; i++) { g.$('wait').click(); g.step(1); }
+    assert(g.G.S.over, 'over at ' + g.G.S.tick); assert(g.finish() === 'THE NORTH REEF', 'title ' + g.$('endtitle').textContent);
+  },
+  'tuning away drops the line; skip, arrows, escort, restart'(g) {
+    g.tune('tob'); g.step(2); assert(g.G.line, 'intro playing'); g.G.pos = 50; g.step(2); assert(!g.G.line && g.G.S.at.tob === 't_intro', 'line dropped unheard');
+    g.tune('tob'); g.step(1); assert(g.G.line, 'intro replays'); g.key(' '); assert(g.G.S.at.tob === 't_menu', 'space skips');
+    for (let i = 0; i < 62; i++) g.key('ArrowRight'); assert(Math.abs(g.G.pos - 57.9) < 0.5, 'arrow tuning ' + g.G.pos);
+    g.say('ada', 'Go north'); g.$('wait').click(); g.step(1); g.say('ada', 'Halcyon is near');
+    g.say('hal', 'hold offshore'); g.say('hal', 'Three crew'); g.say('hal', 'take her crew'); assert(g.G.S.ada.done === 'ferry', 'escort');
+    g.say('hal', 'Come in'); g.$('wait').click(); g.step(1); g.$('wait').click(); g.step(1);
+    assert(g.G.S.over, 'out of fuel at ' + g.G.S.tick); assert(g.finish() === 'A PROMISE ON THE RADIO' || g.$('endtitle').textContent, 'ended');
+    g.$('again').click(); g.step(1); assert(g.G.phase === 'play' && g.G.S.tick === 0 && g.$('choices').children.length === 0, 'restart');
+    g.tune('tob'); g.hear(); assert(g.G.S.at.tob === 't_menu', 'second run intro');
+  }
+};
+let fail = 0;
+for (const [name, fn] of Object.entries(runs)) {
+  const g = makeGame();
+  try { fn(g); console.log('PASS', name, '->', g.$('endtitle').textContent || '(n/a)'); }
+  catch (e) { fail++; console.log('FAIL', name, '\n   ', e.message.slice(0, 700)); }
+}
+process.exit(fail ? 1 : 0);
