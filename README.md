@@ -21,7 +21,8 @@ Static files, no build step. From this folder: `python -m http.server 8000` then
 ## How it is made
 - `js/story.js` - the story graph and rules (pure logic)
 - `js/audio.js` - radio chain, static, storm and music in WebAudio
-- `js/scene.js` - the view from the lantern room, drawn procedurally on a canvas
+- `js/scene.js` - the view from the lantern room: storm, sea, rocks, vessels and lamp, all illustrated in code
+- `js/portraits.js` - the character cards, also illustrated in code
 - `js/main.js` - game loop and interface
 - `tools/sim.mjs` - 60,000 randomised playthroughs: no stuck states, every ending and every line reachable
 - `tools/smoke.mjs` - runs the real game loop headless against a stub DOM
@@ -31,3 +32,4 @@ Static files, no build step. From this folder: `python -m http.server 8000` then
 Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io).
 
 Voices: ElevenLabs text-to-speech (Multilingual v2, and Eleven v3 with audio tags for the peak lines). Storm bed and ship horn: ElevenLabs Sound Effects.
+Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0 public domain), trimmed and looped.

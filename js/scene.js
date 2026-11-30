@@ -1,211 +1,392 @@
-/* MARROW LIGHT - the view from the lantern room. All art is drawn procedurally. */
+/* MARROW LIGHT - the view from the lantern room.
+   Every picture element is illustrated in code (no image files), in a 960x400 logical space
+   that is rendered at whatever pixel size the canvas has, so it stays sharp up to 4K. */
 (function (root) {
   'use strict';
   var W = 960, H = 400, HOR = 168;
   var NORTH_X = 215, SOUTH_X = 742;
-  var rain = [], ships = {}, rocks = [], stars = [];
+  var TAU = Math.PI * 2;
   var i;
-  for (i = 0; i < 140; i++) rain.push({ x: Math.random() * W, y: Math.random() * H, l: 8 + Math.random() * 14, v: 520 + Math.random() * 380 });
-  for (i = 0; i < 60; i++) stars.push({ x: Math.random() * W, y: Math.random() * HOR * 0.9, a: Math.random() });
 
-  // South Gap: two jagged clusters with open water between them
-  function cluster(x0, x1, seed) {
-    var pts = [], x = x0, s = seed;
-    function r() { s = (s * 9301 + 49297) % 233280; return s / 233280; }
-    pts.push([x0 - 10, 236]);
-    while (x < x1) { pts.push([x, 232 - (18 + r() * 46) * (0.5 + 0.5 * Math.sin((x - x0) / (x1 - x0) * Math.PI))]); x += 9 + r() * 16; pts.push([x, 226 - r() * 10]); x += 5 + r() * 9; }
-    pts.push([x1 + 12, 238]);
+  function rng(seed) { var s = seed; return function () { s = (s * 16807 + 12345) % 2147483647; return (s & 0xffffff) / 0x1000000; }; }
+  function clamp(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
+  function mix(a, b, k) {
+    k = clamp(k);
+    var pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+    var r = (pa >> 16) + ((pb >> 16) - (pa >> 16)) * k, gr = ((pa >> 8) & 255) + (((pb >> 8) & 255) - ((pa >> 8) & 255)) * k, bl = (pa & 255) + ((pb & 255) - (pa & 255)) * k;
+    return '#' + (0x1000000 + ((r | 0) << 16) + ((gr | 0) << 8) + (bl | 0)).toString(16).slice(1);
+  }
+  function rgba(hex, a) { var p = parseInt(hex.slice(1), 16); return 'rgba(' + (p >> 16) + ',' + ((p >> 8) & 255) + ',' + (p & 255) + ',' + a + ')'; }
+
+  // ---------- static scenery, generated once ----------
+  var R = rng(77);
+  var rain = [], stars = [], clouds = [[], [], []], drops = [], gulls = [];
+  for (i = 0; i < 230; i++) rain.push({ x: Math.random() * (W + 160), y: Math.random() * H, l: 9 + Math.random() * 18, v: 560 + Math.random() * 420, z: Math.random() });
+  for (i = 0; i < 90; i++) stars.push({ x: R() * W, y: R() * HOR * 0.8, a: 0.3 + R() * 0.7, r: 0.5 + R() * 0.9 });
+  for (var L = 0; L < 3; L++) for (i = 0; i < 26; i++) clouds[L].push({ x: R() * W * 2, y: 8 + R() * (70 + L * 34), rx: 70 + R() * 150, ry: 10 + R() * (16 + L * 8), a: 0.10 + R() * 0.22 });
+  for (i = 0; i < 16; i++) drops.push({ x: R() * W, y: R() * H, v: 6 + R() * 22, l: 5 + R() * 14, p: R() * 10 });
+  for (i = 0; i < 5; i++) gulls.push({ x: 300 + R() * 500, y: 40 + R() * 80, s: 0.6 + R() * 0.7, p: R() * 6, v: 6 + R() * 8 });
+
+  // rock clusters as lists of peaks: [x, y] alternating valley/peak, base at y=236
+  function cluster(x0, x1, seed, tall) {
+    var r = rng(seed), pts = [], x = x0;
+    pts.push([x0 - 12, 237]);
+    while (x < x1) {
+      var k = Math.sin((x - x0) / (x1 - x0) * Math.PI);
+      pts.push([x, 233 - (16 + r() * tall) * (0.45 + 0.55 * k)]);       // peak
+      x += 8 + r() * 15; pts.push([x, 228 - r() * 9]);                   // notch
+      x += 5 + r() * 9;
+    }
+    pts.push([x1 + 14, 238]);
     return pts;
   }
-  rocks.push(cluster(610, 712, 7)); rocks.push(cluster(772, 915, 31));
+  var rocks = [cluster(606, 712, 7, 52), cluster(772, 918, 31, 62)];
+  var reef = cluster(36, 132, 19, 26);
+  var headland = (function () { var r = rng(5), p = [[0, HOR + 3], [0, HOR - 30]]; for (var x = 12; x < 170; x += 14) p.push([x, HOR - 30 + (x / 170) * 26 - r() * 7 * (1 - x / 170)]); p.push([172, HOR + 3]); return p; })();
+  var village = (function () { var r = rng(9), v = []; for (var j = 0; j < 9; j++) v.push({ x: 8 + r() * 86, y: HOR - 9 - r() * 14, p: r() * 6 }); return v; })();
 
+  // ---------- vessels ----------
+  var ships = {};
   function ship(k, x, y, s) { ships[k] = { x: x, y: y, s: s, a: 0, tx: x, ty: y, ts: s, ta: 1, tilt: 0, ttilt: 0 }; }
   ship('hal', 250, HOR + 6, 0.5); ship('ada', 850, HOR + 12, 0.55); ship('nell', SOUTH_X, 229, 1);
 
   function targets(S) {
     var h = ships.hal, a = ships.ada, n = ships.nell, f = S.final;
-    // Halcyon
     var hd = S.hal.done || (f && f.hal);
     h.ttilt = 0; h.ta = 1;
-    if (hd === 'home') { h.tx = 420; h.ty = 420; h.ts = 2.4; h.ta = 0; }
-    else if (hd === 'aground') { h.tx = 96; h.ty = 214; h.ts = 0.95; h.ttilt = -0.22; }
+    if (hd === 'home') { h.tx = 420; h.ty = 430; h.ts = 2.6; h.ta = 0; }
+    else if (hd === 'aground') { h.tx = 96; h.ty = 216; h.ts = 0.95; h.ttilt = -0.2; }
     else if (hd === 'dawn') { h.tx = 300; h.ty = HOR + 4; h.ts = 0.42; }
     else if (S.hal.mode === 'approach' || S.hal.mode === 'blind') {
-      var p = Math.max(0, Math.min(1, 1 - (S.hal.arrive - S.tick) / 2));
+      var p = clamp(1 - (S.hal.arrive - S.tick) / 2);
       h.tx = 245 - 20 * p; h.ty = HOR + 12 + 60 * p; h.ts = 0.6 + 0.5 * p;
     } else { h.tx = 250; h.ty = HOR + 6; h.ts = 0.5; }
-    // Wren's Luck
     var ad = S.ada.done || (f && f.ada);
     a.ta = 1; a.ttilt = 0;
-    if (ad === 'home') { a.tx = 600; a.ty = 420; a.ts = 2.0; a.ta = 0; }
+    if (ad === 'home') { a.tx = 600; a.ty = 430; a.ts = 2.2; a.ta = 0; }
     else if (ad === 'ferry' || ad === 'lost') { a.ta = 0; a.ttilt = 0.5; a.ty = a.y + 0.2; }
     else if (S.ada.route === 'south') {
       var atGap = S.tick >= S.readyTick.ada;
       a.tx = atGap ? SOUTH_X + 18 : 800; a.ty = atGap ? 212 : 196; a.ts = atGap ? 0.8 : 0.66;
       if (S.ada.rescue) { a.tx = SOUTH_X + 6; a.ty = 224; a.ts = 0.9; }
-    } else if (S.ada.route === 'north') { a.tx = 430; a.ty = HOR + 14; a.ts = 0.6; a.ttilt = 0.06; }
+    } else if (S.ada.route === 'north') { a.tx = 430; a.ty = HOR + 14; a.ts = 0.6; a.ttilt = 0.07; }
     else { a.tx = 850; a.ty = HOR + 12; a.ts = 0.55; }
-    // Nell: a glint among the rocks. Faint until she has been heard.
     var nd = S.nell.done || (f && f.nell);
     n.ta = nd ? 0 : (S.nell.found ? 1 : 0.35);
     if (nd === 'beach' || nd === 'drift') { n.tx = 700; n.ty = 380; }
   }
-
   function ease(o, dt) {
     var k = 1 - Math.exp(-dt * 0.55);
     o.x += (o.tx - o.x) * k; o.y += (o.ty - o.y) * k; o.s += (o.ts - o.s) * k;
     o.a += (o.ta - o.a) * (1 - Math.exp(-dt * 0.9)); o.tilt += (o.ttilt - o.tilt) * k;
   }
 
-  function drawHull(g, o, kind, t, lit) {
+  function glitter(g, x, y, col, t, n, a) {       // a light's reflection on broken water
+    for (var j = 0; j < n; j++) {
+      var yy = y + 3 + j * 3.2, w = 2.5 + j * 1.3 + Math.sin(t * 3.1 + j * 1.9 + x) * 2;
+      g.fillStyle = rgba(col, a * (1 - j / n) * (0.55 + 0.45 * Math.sin(t * 5.3 + j * 2.4 + x * 0.3)));
+      g.fillRect(x - w / 2 + Math.sin(t * 2 + j) * 1.5, yy, w, 1.1);
+    }
+  }
+
+  function drawHalcyon(g, o, t, lit, dawn) {
     if (o.a < 0.01) return;
     g.save();
-    g.translate(o.x, o.y + Math.sin(t * 1.3 + o.x) * 2.2 * o.s);
-    g.rotate(o.tilt + Math.sin(t * 0.9 + o.x * 0.1) * 0.035); g.scale(o.s, o.s); g.globalAlpha = o.a;
-    var c = Math.floor(14 + 40 * lit);
-    g.fillStyle = 'rgb(' + c + ',' + (c + 6) + ',' + (c + 12) + ')';
-    if (kind === 'hal') {
-      g.beginPath(); g.moveTo(-58, 0); g.lineTo(-50, 12); g.lineTo(50, 12); g.lineTo(62, -2); g.lineTo(-58, -2); g.fill();
-      g.fillRect(-40, -16, 78, 14); g.fillRect(-26, -26, 46, 10); g.fillRect(2, -38, 10, 14);
-      for (var j = 0; j < 9; j++) { g.fillStyle = 'rgba(255,214,130,' + (0.75 + 0.25 * Math.sin(t * 3 + j)) + ')'; g.fillRect(-36 + j * 8.4, -12, 4, 4); }
-      for (j = 0; j < 5; j++) { g.fillStyle = 'rgba(255,214,130,0.8)'; g.fillRect(-22 + j * 8.4, -23, 4, 3); }
-      g.fillStyle = '#ff5a4a'; g.fillRect(58, -6, 3, 3); g.fillStyle = '#fff'; g.fillRect(6, -42, 3, 3);
-    } else {
-      g.beginPath(); g.moveTo(-26, 0); g.lineTo(-20, 9); g.lineTo(20, 9); g.lineTo(30, -3); g.lineTo(-26, -3); g.fill();
-      g.fillRect(-12, -15, 16, 12); g.fillRect(-4, -34, 2, 20); g.fillRect(10, -22, 2, 19);
-      g.fillStyle = 'rgba(255,230,170,0.95)'; g.fillRect(-9, -12, 5, 5);
-      g.fillStyle = '#6dffb0'; g.fillRect(26, -6, 3, 3); g.fillStyle = '#fff'; g.fillRect(-5, -38, 3, 3);
+    g.translate(o.x, o.y + Math.sin(t * 1.1 + 1) * 2.4 * o.s);
+    g.rotate(o.tilt + Math.sin(t * 0.8) * 0.03); g.scale(o.s, o.s); g.globalAlpha = o.a;
+    var hull = mix('#0b1218', '#39424d', lit), top = mix('#1a232b', '#c9c4b4', lit * 0.9 + dawn * 0.4);
+    // wake + bow wave
+    g.fillStyle = 'rgba(210,228,236,' + (0.25 + 0.35 * lit) + ')';
+    g.beginPath(); g.ellipse(-66, 12, 16, 2.2, 0, 0, TAU); g.ellipse(62, 12, 9 + Math.sin(t * 4) * 2, 2.6, 0, 0, TAU); g.fill();
+    // hull with sheer
+    g.fillStyle = hull;
+    g.beginPath(); g.moveTo(-62, -2); g.quadraticCurveTo(0, 2, 66, -6); g.lineTo(56, 12); g.lineTo(-54, 12); g.closePath(); g.fill();
+    g.fillStyle = mix('#3a1512', '#7c2f25', lit); g.fillRect(-54, 9, 110, 3);                     // boot topping
+    // superstructure
+    g.fillStyle = top; g.fillRect(-44, -17, 84, 15); g.fillRect(-30, -28, 52, 11); g.fillRect(-16, -35, 22, 7);
+    g.fillStyle = mix('#0b1218', '#20262c', lit); g.fillRect(-44, -4, 84, 2);
+    // funnel + smoke
+    g.fillStyle = mix('#3a1512', '#a23c2c', lit * 0.8 + dawn * 0.3); g.fillRect(18, -44, 12, 16);
+    g.fillStyle = '#05080b'; g.fillRect(18, -46, 12, 3);
+    for (var s = 0; s < 5; s++) { var sp = ((t * 0.35 + s * 0.2) % 1); g.fillStyle = 'rgba(120,130,140,' + (0.22 * (1 - sp)) + ')'; g.beginPath(); g.arc(24 - sp * 46, -50 - sp * 16, 4 + sp * 9, 0, TAU); g.fill(); }
+    // windows: two decks
+    for (var j = 0; j < 10; j++) { g.fillStyle = 'rgba(255,214,130,' + (0.72 + 0.28 * Math.sin(t * 2.3 + j * 1.7)) + ')'; g.fillRect(-40 + j * 8.2, -13, 4.6, 4.4); }
+    for (j = 0; j < 6; j++) { g.fillStyle = 'rgba(255,224,160,0.85)'; g.fillRect(-26 + j * 8.2, -25, 4.4, 3.6); }
+    // masts, lights
+    g.fillStyle = hull; g.fillRect(-2, -52, 1.6, 18); g.fillRect(-48, -30, 1.4, 14);
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(-1.2, -53, 1.7, 0, TAU); g.fill();
+    g.fillStyle = '#ff5a4a'; g.beginPath(); g.arc(62, -7, 1.7, 0, TAU); g.fill();
+    g.fillStyle = '#7dffb8'; g.beginPath(); g.arc(-58, -4, 1.5, 0, TAU); g.fill();
+    g.restore();
+    if (o.a > 0.3 && o.tilt > -0.1) { glitter(g, o.x - 8 * o.s, o.y + 12 * o.s, '#ffd682', t, 7, 0.5 * o.a); glitter(g, o.x + 20 * o.s, o.y + 12 * o.s, '#ffd682', t + 2, 5, 0.35 * o.a); }
+  }
+
+  function drawTrawler(g, o, t, lit, dawn) {
+    if (o.a < 0.01) return;
+    g.save();
+    g.translate(o.x, o.y + Math.sin(t * 1.5 + 4) * 2.8 * o.s);
+    g.rotate(o.tilt + Math.sin(t * 1.1 + 2) * 0.06); g.scale(o.s, o.s); g.globalAlpha = o.a;
+    var hull = mix('#0d1418', '#2f5f66', lit * 0.9 + dawn * 0.5), house = mix('#1b2226', '#d9d2bd', lit * 0.9 + dawn * 0.4);
+    g.fillStyle = 'rgba(210,228,236,' + (0.2 + 0.4 * lit) + ')'; g.beginPath(); g.ellipse(27, 9, 8 + Math.sin(t * 5) * 2, 2.2, 0, 0, TAU); g.ellipse(-28, 9, 9, 1.8, 0, 0, TAU); g.fill();
+    g.fillStyle = hull; g.beginPath(); g.moveTo(-28, -2); g.quadraticCurveTo(4, 2, 33, -8); g.lineTo(24, 9); g.lineTo(-22, 9); g.closePath(); g.fill();
+    g.fillStyle = mix('#2c1a0c', '#b5732c', lit); g.fillRect(-27, -3, 54, 1.6);                     // rubbing strake
+    g.fillStyle = house; g.fillRect(-15, -17, 17, 14); g.fillStyle = mix('#0d1418', '#3a4046', lit); g.fillRect(-17, -19, 21, 2.4);
+    g.fillStyle = 'rgba(255,230,170,0.95)'; g.fillRect(-12, -14, 5, 5); g.fillRect(-5, -14, 4, 5);
+    // mast, derrick, rigging
+    g.strokeStyle = mix('#0d1418', '#8a8474', lit + dawn); g.lineWidth = 1.3; g.beginPath();
+    g.moveTo(-6, -19); g.lineTo(-6, -40); g.moveTo(12, -3); g.lineTo(12, -26); g.moveTo(12, -26); g.lineTo(27, -14); g.moveTo(-6, -40); g.lineTo(12, -26); g.moveTo(-6, -40); g.lineTo(-24, -3); g.stroke();
+    g.fillStyle = mix('#1a1408', '#c98a2a', lit); g.fillRect(16, -8, 9, 5);                         // net drum
+    g.fillStyle = '#fff'; g.beginPath(); g.arc(-6, -41.5, 1.6, 0, TAU); g.fill();
+    g.fillStyle = '#6dffb0'; g.beginPath(); g.arc(28, -8, 1.5, 0, TAU); g.fill();
+    g.restore();
+    if (o.a > 0.3) glitter(g, o.x - 9 * o.s, o.y + 9 * o.s, '#ffe6aa', t + 1, 6, 0.5 * o.a);
+  }
+
+  function drawSkiff(g, n, S, t, lit, south, dawn) {
+    if (n.a < 0.01) return;
+    var tw = 0.5 + 0.5 * Math.sin(t * 7.3) * Math.sin(t * 2.1);
+    var vis = n.a * (S.nell.found ? 1 : Math.max(0, tw - 0.55) * 2.2 * (0.35 + 0.65 * south));
+    g.save(); g.translate(n.x, n.y + Math.sin(t * 1.7) * 2.6); g.rotate(Math.sin(t * 1.3) * 0.12); g.globalAlpha = Math.min(1, vis);
+    if (S.nell.found) {
+      g.fillStyle = mix('#0e1215', '#7a5a36', lit * 0.9 + dawn); g.beginPath(); g.moveTo(-10, -1); g.quadraticCurveTo(0, 3, 11, -2); g.lineTo(7, 4); g.lineTo(-7, 4); g.closePath(); g.fill();
+      g.fillStyle = mix('#0e1215', '#c8552e', lit * 0.9 + dawn); g.fillRect(-2.2, -7, 4.4, 6);       // lifejacket
+      g.fillStyle = mix('#0e1215', '#d8b79a', lit * 0.9 + dawn); g.beginPath(); g.arc(0, -9, 2.1, 0, TAU); g.fill();
+      g.strokeStyle = g.fillStyle; g.lineWidth = 1; g.beginPath(); g.moveTo(1.5, -6); g.lineTo(4 + Math.sin(t * 6) * 1.5, -11); g.stroke();
     }
+    var tx = S.nell.found ? 4 + Math.sin(t * 6) * 1.5 : 0, ty = S.nell.found ? -12 : -8;
+    var halo = g.createRadialGradient(tx, ty, 0, tx, ty, 11); halo.addColorStop(0, 'rgba(255,230,160,' + (0.75 + 0.25 * tw) + ')'); halo.addColorStop(1, 'rgba(255,230,160,0)');
+    g.fillStyle = halo; g.beginPath(); g.arc(tx, ty, 11, 0, TAU); g.fill();
+    g.fillStyle = '#fff6d8'; g.beginPath(); g.arc(tx, ty, 1.4 + tw * 0.6, 0, TAU); g.fill();
     g.restore();
   }
 
+  function drawRocks(g, pts, lit, dawn, t, storm, lightFromLeft) {
+    var base = mix('#04070a', '#2a2a30', dawn * 0.8), k;
+    g.fillStyle = base; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (k = 1; k < pts.length; k++) g.lineTo(pts[k][0], pts[k][1]);
+    g.closePath(); g.fill();
+    if (lit > 0.02) {                                   // facets facing the lamp catch the light
+      for (k = 1; k < pts.length - 1; k += 2) {
+        var pk = pts[k], a = pts[k - 1], b = pts[k + 1];
+        var near = lightFromLeft ? a : b, far = lightFromLeft ? b : a;
+        g.fillStyle = 'rgba(226,206,160,' + (0.62 * lit) + ')';
+        g.beginPath(); g.moveTo(pk[0], pk[1]); g.lineTo(near[0], Math.min(237, near[1] + 2)); g.lineTo(pk[0] + (lightFromLeft ? 1.5 : -1.5), 237); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(120,104,84,' + (0.45 * lit) + ')';
+        g.beginPath(); g.moveTo(pk[0], pk[1]); g.lineTo(far[0], Math.min(237, far[1] + 2)); g.lineTo(pk[0], 237); g.closePath(); g.fill();
+      }
+      g.strokeStyle = 'rgba(255,240,200,' + (0.5 * lit) + ')'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(pts[1][0], pts[1][1]);
+      for (k = 2; k < pts.length - 1; k++) g.lineTo(pts[k][0], pts[k][1]); g.stroke();
+    }
+    // surf and spray
+    var x0 = pts[0][0], x1 = pts[pts.length - 1][0];
+    for (k = 0; k < 9; k++) {
+      var sx = x0 + (x1 - x0) * (k / 8);
+      g.fillStyle = 'rgba(224,238,244,' + ((0.10 + 0.42 * lit + 0.2 * dawn) * (0.35 + 0.65 * storm)) + ')';
+      g.beginPath(); g.ellipse(sx + Math.sin(t * 1.3 + k) * 3, 237 + Math.sin(t * 2 + k + x0) * 1.8, 12 + Math.sin(t * 1.7 + k * 2) * 3, 2.1 + Math.sin(t * 3 + k) * 1.1, 0, 0, TAU); g.fill();
+    }
+    for (k = 0; k < 4; k++) {
+      var ph = (t * 0.42 + k * 0.29 + x0 * 0.01) % 1, bx = x0 + (x1 - x0) * ((k * 0.31 + 0.12) % 1);
+      if (ph < 0.6 && storm > 0.2) for (var q = 0; q < 7; q++) {
+        var ang = -Math.PI / 2 + (q - 3) * 0.22, rr = ph * 34;
+        g.fillStyle = 'rgba(230,242,248,' + ((0.6 - ph) * (0.35 + 0.9 * lit) * storm) + ')';
+        g.beginPath(); g.arc(bx + Math.cos(ang) * rr, 236 + Math.sin(ang) * rr + ph * ph * 30, 1.1, 0, TAU); g.fill();
+      }
+    }
+  }
+
+  // ---------- lightning ----------
+  var bolt = null, lastFlash = 0;
+  function newBolt() {
+    var x = 90 + Math.random() * 780, y = 0, main = [[x, y]], branches = [];
+    while (y < HOR - 6) {
+      x += (Math.random() - 0.5) * 34; y += 9 + Math.random() * 16; main.push([x, Math.min(y, HOR - 4)]);
+      if (Math.random() < 0.28 && y < HOR - 40) {
+        var b = [[x, y]], bx = x, by = y, dir = Math.random() < 0.5 ? -1 : 1;
+        for (var j = 0; j < 4; j++) { bx += dir * (8 + Math.random() * 16); by += 7 + Math.random() * 12; b.push([bx, by]); }
+        branches.push(b);
+      }
+    }
+    return { main: main, branches: branches, x: main[main.length - 1][0] };
+  }
+  function strokePath(g, p) { g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (var j = 1; j < p.length; j++) g.lineTo(p[j][0], p[j][1]); g.stroke(); }
+
+  // ---------- the frame ----------
   function draw(g, v) {
-    var t = v.t, S = v.S, dawn = v.dawn || 0, power = v.power == null ? 1 : v.power;
+    var t = v.t, S = v.S, dawn = v.dawn || 0, power = v.power == null ? 1 : v.power, x, y, k;
     targets(S); ease(ships.hal, v.dt); ease(ships.ada, v.dt); ease(ships.nell, v.dt);
     var south = (v.lampX - NORTH_X) / (SOUTH_X - NORTH_X); // 0 north .. 1 south
-    var storm = 1 - dawn;
+    var storm = 1 - dawn, flash = v.flash || 0, fk = v.reduceFlash ? 0.2 : 1;
+    if (flash > lastFlash + 0.3) bolt = newBolt();
+    lastFlash = flash;
 
     // sky
-    var sky = g.createLinearGradient(0, 0, 0, HOR);
-    sky.addColorStop(0, mix('#040912', '#27344f', dawn)); sky.addColorStop(1, mix('#16293a', '#e3a36b', dawn));
-    g.fillStyle = sky; g.fillRect(0, 0, W, HOR + 2);
-    if (dawn > 0.3) { g.globalAlpha = (dawn - 0.3) * 0.5; for (i = 0; i < stars.length; i++) { g.fillStyle = '#fff'; g.fillRect(stars[i].x, stars[i].y * 0.5, 1.2, 1.2); } g.globalAlpha = 1; }
-    // cloud bands
-    for (i = 0; i < 5; i++) {
-      g.fillStyle = 'rgba(' + Math.floor(20 + 150 * dawn) + ',' + Math.floor(28 + 90 * dawn) + ',' + Math.floor(40 + 60 * dawn) + ',' + (0.35 * storm + 0.12) + ')';
-      g.beginPath();
-      var cy = 20 + i * 26, off = (t * (6 + i * 3)) % 240;
-      for (var x = -240; x < W + 240; x += 120) g.ellipse(x + off + i * 37, cy + Math.sin(x + i) * 6, 130, 16 + i * 2, 0, 0, 6.3);
-      g.fill();
+    var sky = g.createLinearGradient(0, 0, 0, HOR + 4);
+    sky.addColorStop(0, mix('#02050b', '#1d2946', dawn)); sky.addColorStop(0.6, mix('#0a1522', '#8a5a66', dawn)); sky.addColorStop(1, mix('#17293a', '#f0b071', dawn));
+    g.fillStyle = sky; g.fillRect(0, 0, W, HOR + 4);
+    if (dawn > 0.15) {
+      for (k = 0; k < stars.length; k++) { g.fillStyle = 'rgba(255,255,255,' + stars[k].a * (1 - dawn) * 1.6 * clamp(dawn * 3) + ')'; g.fillRect(stars[k].x, stars[k].y * 0.6, stars[k].r, stars[k].r); }
+      var sun = g.createRadialGradient(560, HOR + 6, 2, 560, HOR + 6, 300);
+      sun.addColorStop(0, 'rgba(255,214,150,' + 0.85 * dawn + ')'); sun.addColorStop(0.25, 'rgba(255,170,110,' + 0.45 * dawn + ')'); sun.addColorStop(1, 'rgba(255,170,110,0)');
+      g.fillStyle = sun; g.fillRect(0, 0, W, HOR + 4);
     }
-    // far headland (north)
-    g.fillStyle = mix('#070d14', '#3a3340', dawn);
-    g.beginPath(); g.moveTo(0, HOR + 2); g.lineTo(0, HOR - 26); g.quadraticCurveTo(60, HOR - 34, 120, HOR - 10); g.lineTo(165, HOR + 2); g.fill();
+    // lightning: the bolt, and the clouds it lights from inside
+    if (bolt && flash > 0.04) {
+      var fg = g.createRadialGradient(bolt.x, 60, 10, bolt.x, 60, 420);
+      fg.addColorStop(0, 'rgba(190,210,255,' + 0.55 * flash * fk + ')'); fg.addColorStop(1, 'rgba(190,210,255,0)');
+      g.fillStyle = fg; g.fillRect(0, 0, W, HOR + 4);
+      if (flash > 0.3) {
+        g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+        g.strokeStyle = 'rgba(170,200,255,' + 0.35 * flash * fk + ')'; g.lineWidth = 5; strokePath(g, bolt.main);
+        g.strokeStyle = 'rgba(245,250,255,' + Math.min(1, flash * 1.3) * fk + ')'; g.lineWidth = 1.5; strokePath(g, bolt.main);
+        g.lineWidth = 0.9; for (k = 0; k < bolt.branches.length; k++) strokePath(g, bolt.branches[k]);
+        g.restore();
+      }
+    }
+    // three cloud decks drifting at different speeds
+    for (var L = 0; L < 3; L++) {
+      var off = (t * (5 + L * 6)) % (W * 2), cl = clouds[L];
+      var cc = mix(mix('#0c141d', '#1b2936', L / 2), mix('#5a4652', '#e9a777', L / 2), dawn);
+      for (k = 0; k < cl.length; k++) {
+        var c = cl[k], cx = ((c.x + off) % (W * 2)) - W * 0.5;
+        if (cx < -c.rx || cx > W + c.rx) continue;
+        var lightUp = bolt ? flash * fk * clamp(1 - Math.abs(cx - bolt.x) / 380) : 0;
+        g.fillStyle = rgba(lightUp > 0.02 ? mix(cc, '#b9c8e6', lightUp * 0.8) : cc, c.a * (0.55 + 0.45 * storm) + lightUp * 0.25);
+        g.beginPath(); g.ellipse(cx, c.y, c.rx, c.ry, 0, 0, TAU); g.fill();
+      }
+    }
+    // gulls at first light
+    if (dawn > 0.5) {
+      g.strokeStyle = 'rgba(30,26,34,' + (dawn - 0.5) * 1.6 + ')'; g.lineWidth = 1.1;
+      for (k = 0; k < gulls.length; k++) { var u = gulls[k], gx = (u.x + t * u.v) % (W + 40) - 20, fl = Math.sin(t * 5 + u.p) * 3 * u.s; g.beginPath(); g.moveTo(gx - 6 * u.s, u.y + fl); g.quadraticCurveTo(gx - 3 * u.s, u.y - 3 * u.s, gx, u.y); g.quadraticCurveTo(gx + 3 * u.s, u.y - 3 * u.s, gx + 6 * u.s, u.y + fl); g.stroke(); }
+    }
 
-    // sea
-    for (var row = 0; row < 18; row++) {
-      var y = HOR + row * row * 0.62 + row * 3, amp = (1.5 + row * 0.55) * (0.35 + 0.65 * storm), sp = 0.7 + row * 0.08;
-      var shade = row / 17;
-      g.fillStyle = mix(mix('#12293a', '#060e16', shade), mix('#c98f68', '#2d4a5e', shade), dawn);
+    // headland with the village: home
+    g.fillStyle = mix('#060b11', '#3b2f3c', dawn);
+    g.beginPath(); g.moveTo(headland[0][0], headland[0][1]); for (k = 1; k < headland.length; k++) g.lineTo(headland[k][0], headland[k][1]); g.closePath(); g.fill();
+    for (k = 0; k < village.length; k++) { g.fillStyle = 'rgba(255,196,110,' + (0.55 + 0.35 * Math.sin(t * 1.3 + village[k].p)) * (1 - dawn * 0.8) + ')'; g.fillRect(village[k].x, village[k].y, 1.6, 1.4); }
+
+    // sea: long swells, darker toward the glass
+    for (var row = 0; row < 24; row++) {
+      y = HOR + row * row * 0.36 + row * 2.2; var amp = (1.2 + row * 0.46) * (0.3 + 0.7 * storm), sp = 0.7 + row * 0.07, shade = row / 23;
+      g.fillStyle = mix(mix('#16303f', '#050c13', shade), mix('#e0a070', '#27455a', shade), dawn);
       g.beginPath(); g.moveTo(0, H); g.lineTo(0, y);
-      for (x = 0; x <= W; x += 16) g.lineTo(x, y + Math.sin(x * 0.02 * (1.4 - shade * 0.6) + t * sp + row * 1.7) * amp + Math.sin(x * 0.047 + t * sp * 1.6 + row) * amp * 0.45);
+      for (x = 0; x <= W; x += 12) g.lineTo(x, y + Math.sin(x * 0.021 * (1.4 - shade * 0.6) + t * sp + row * 1.7) * amp + Math.sin(x * 0.049 + t * sp * 1.6 + row) * amp * 0.45);
       g.lineTo(W, H); g.fill();
+      if (row % 2 === 0 && row > 1) {                   // foam on the crests
+        g.strokeStyle = 'rgba(200,222,232,' + (0.05 + 0.07 * shade) * (0.3 + 0.7 * storm) + ')'; g.lineWidth = 0.8; g.beginPath();
+        for (x = (row * 53) % 90; x < W; x += 90 + row * 3) { var fx = x + Math.sin(t * 0.6 + row) * 20, fy = y + Math.sin(fx * 0.021 * (1.4 - shade * 0.6) + t * sp + row * 1.7) * amp - 0.5; g.moveTo(fx, fy); g.lineTo(fx + 16 + row, fy + 0.6); }
+        g.stroke();
+      }
     }
+    if (dawn > 0.2) { for (k = 0; k < 16; k++) { g.fillStyle = 'rgba(255,214,150,' + (0.28 * dawn * (1 - k / 16)) + ')'; var gw = 40 - k * 1.6 + Math.sin(t * 2 + k) * 8; g.fillRect(560 - gw / 2 + Math.sin(t + k * 1.3) * 5, HOR + 5 + k * 7, gw, 1.4); } }
 
-    // channel buoys (north) and reef marker
-    var bl = Math.sin(t * 2.2) > 0.2 ? 1 : 0.15;
-    buoy(g, 178, 232, '#ff4d3d', bl, t); buoy(g, 262, 246, '#55f0a0', 1.15 - bl, t);
-    // north reef (where Halcyon can strike)
-    g.fillStyle = shadeRock(0.25 * (1 - south) * power + dawn * 0.3);
-    g.beginPath(); g.moveTo(40, 226); g.lineTo(58, 208); g.lineTo(72, 220); g.lineTo(92, 204); g.lineTo(118, 224); g.lineTo(135, 230); g.lineTo(40, 232); g.fill();
+    // north channel: buoys and the reef that waits for a ferry without a lamp
+    var bl = Math.sin(t * 2.2) > 0.2 ? 1 : 0.15, north = clamp(1 - south);
+    drawRocks(g, reef, 0.5 * north * power, dawn, t, storm * 0.6, false);
+    buoy(g, 178, 232, '#ff4d3d', bl, t, north * power); buoy(g, 262, 246, '#55f0a0', 1.15 - bl, t, north * power);
 
-    // south rocks, lit by the lamp when it is on them
-    var lit = Math.max(0, south) * power;
-    for (i = 0; i < rocks.length; i++) {
-      var p = rocks[i];
-      g.fillStyle = shadeRock(lit * 0.75 + dawn * 0.35);
-      g.beginPath(); g.moveTo(p[0][0], p[0][1]); for (var k = 1; k < p.length; k++) g.lineTo(p[k][0], p[k][1]); g.fill();
-      if (lit > 0.05) { g.strokeStyle = 'rgba(255,236,190,' + (lit * 0.55) + ')'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(p[1][0], p[1][1]); for (k = 2; k < p.length - 1; k++) g.lineTo(p[k][0], p[k][1]); g.stroke(); }
-      // surf
-      g.fillStyle = 'rgba(220,235,240,' + (0.10 + 0.35 * lit) * storm + ')';
-      for (k = 0; k < 7; k++) { var sx = p[0][0] + (p[p.length - 1][0] - p[0][0]) * (k / 6); g.beginPath(); g.ellipse(sx, 236 + Math.sin(t * 2 + k + i) * 2, 13, 2.2 + Math.sin(t * 3 + k) * 1.2, 0, 0, 6.3); g.fill(); }
-    }
-    // south marker post
-    g.fillStyle = shadeRock(lit * 0.6 + dawn * 0.3); g.fillRect(724, 204, 3, 30); g.fillRect(719, 204, 13, 4);
+    // south gap
+    var lit = clamp(south) * power;
+    drawRocks(g, rocks[0], lit, dawn, t, storm, true);
+    drawRocks(g, rocks[1], lit, dawn, t, storm, true);
+    g.fillStyle = mix('#05080b', '#8f8672', lit * 0.8 + dawn * 0.4); g.fillRect(724, 203, 2.6, 32); g.fillRect(719, 203, 12.6, 3.6);
+    g.fillStyle = 'rgba(255,90,70,' + (0.25 + 0.6 * lit) + ')'; g.fillRect(721, 204, 2, 1.6);
 
     // vessels
-    drawHull(g, ships.hal, 'hal', t, (1 - south) * 0.5 * power + dawn);
-    drawHull(g, ships.ada, 'ada', t, 0.3 * power + dawn);
-    if (S.hal.done === 'aground' && !dawn) { // distress flare
-      var fl = (t * 0.35) % 1; g.fillStyle = 'rgba(255,70,50,' + (1 - fl) + ')';
-      g.beginPath(); g.arc(ships.hal.x + 10, ships.hal.y - 30 - fl * 90, 3 + fl * 3, 0, 6.3); g.fill();
+    drawHalcyon(g, ships.hal, t, north * 0.55 * power + dawn * 0.6, dawn);
+    drawTrawler(g, ships.ada, t, clamp(lit * 0.9 * clamp(1 - Math.abs(ships.ada.x - SOUTH_X) / 170) + north * 0.5 * power * clamp(1 - Math.abs(ships.ada.x - NORTH_X) / 260)) + dawn * 0.6, dawn);
+    if (S.hal.done === 'aground' && dawn < 0.5) {       // distress flare
+      var fl2 = (t * 0.33) % 1, fxx = ships.hal.x + 10, fyy = ships.hal.y - 28 - fl2 * 110 + fl2 * fl2 * 30;
+      var fh = g.createRadialGradient(fxx, fyy, 0, fxx, fyy, 26); fh.addColorStop(0, 'rgba(255,80,60,' + (1 - fl2) + ')'); fh.addColorStop(1, 'rgba(255,80,60,0)');
+      g.fillStyle = fh; g.beginPath(); g.arc(fxx, fyy, 26, 0, TAU); g.fill();
     }
-    var n = ships.nell;
-    if (n.a > 0.01) { // a torch in a skiff
-      var tw = 0.5 + 0.5 * Math.sin(t * 7.3) * Math.sin(t * 2.1);
-      var vis = n.a * (S.nell.found ? 1 : Math.max(0, tw - 0.55) * 2.2 * (0.35 + 0.65 * south));
-      g.save(); g.translate(n.x, n.y + Math.sin(t * 1.7) * 2.5); g.globalAlpha = Math.min(1, vis);
-      if (S.nell.found) { g.fillStyle = shadeRock(0.2 + lit * 0.6 + dawn); g.beginPath(); g.moveTo(-9, 0); g.lineTo(-6, 4); g.lineTo(6, 4); g.lineTo(10, -1); g.fill(); g.fillRect(-1, -7, 2, 7); }
-      g.fillStyle = 'rgba(255,224,150,' + (0.6 + 0.4 * tw) + ')'; g.beginPath(); g.arc(0, -8, 1.8 + tw, 0, 6.3); g.fill();
-      g.restore();
-    }
+    drawSkiff(g, ships.nell, S, t, lit, clamp(south), dawn);
 
-    // the lamp
-    if (power > 0.02 && dawn < 0.9) {
-      var bx = v.lampX + Math.sin(t * 0.8) * 16, by = 222;
+    // the lamp: a slow breathing beam, its pool on the water, and the rain it catches
+    var bx = v.lampX + Math.sin(t * 0.8) * 16, by = 222, beamA = power * (1 - dawn) * (0.94 + 0.06 * Math.sin(t * 31));
+    if (beamA > 0.02) {
       g.save(); g.globalCompositeOperation = 'lighter';
-      var beam = g.createLinearGradient(480, -60, bx, by + 80);
-      var ba = 0.34 * power * (1 - dawn) * (0.92 + 0.08 * Math.sin(t * 31));
-      beam.addColorStop(0, 'rgba(255,240,200,' + ba + ')'); beam.addColorStop(0.75, 'rgba(255,232,170,' + ba * 0.45 + ')'); beam.addColorStop(1, 'rgba(255,232,170,0)');
-      g.fillStyle = beam; g.beginPath(); g.moveTo(470, -60); g.lineTo(490, -60);
-      var dx = bx - 480, dy = by + 60;
-      g.lineTo(480 + dx * 1.35 + 95, dy * 1.35 - 60); g.lineTo(480 + dx * 1.35 - 95, dy * 1.35 - 60); g.fill();
-      var pool = g.createRadialGradient(bx, by + 8, 4, bx, by + 8, 150);
-      pool.addColorStop(0, 'rgba(255,236,180,' + 0.30 * power * (1 - dawn) + ')'); pool.addColorStop(1, 'rgba(255,236,180,0)');
-      g.fillStyle = pool; g.beginPath(); g.ellipse(bx, by + 8, 150, 38, 0, 0, 6.3); g.fill();
+      var dx = bx - 480, dy = by + 60, ex = 480 + dx * 1.35, ey = dy * 1.35 - 60;
+      var beam = g.createLinearGradient(480, -60, ex, ey);
+      beam.addColorStop(0, 'rgba(255,242,205,' + 0.40 * beamA + ')'); beam.addColorStop(0.7, 'rgba(255,232,170,' + 0.15 * beamA + ')'); beam.addColorStop(1, 'rgba(255,232,170,0)');
+      g.fillStyle = beam; g.beginPath(); g.moveTo(468, -60); g.lineTo(492, -60); g.lineTo(ex + 98, ey); g.lineTo(ex - 98, ey); g.fill();
+      var core = g.createLinearGradient(480, -60, ex, ey);
+      core.addColorStop(0, 'rgba(255,250,225,' + 0.30 * beamA + ')'); core.addColorStop(0.6, 'rgba(255,240,190,0)');
+      g.fillStyle = core; g.beginPath(); g.moveTo(476, -60); g.lineTo(484, -60); g.lineTo(ex + 34, ey); g.lineTo(ex - 34, ey); g.fill();
+      var pool = g.createRadialGradient(bx, by + 8, 4, bx, by + 8, 160);
+      pool.addColorStop(0, 'rgba(255,238,185,' + 0.34 * beamA + ')'); pool.addColorStop(1, 'rgba(255,238,185,0)');
+      g.fillStyle = pool; g.beginPath(); g.ellipse(bx, by + 8, 160, 40, 0, 0, TAU); g.fill();
+      for (k = 0; k < 22; k++) { var px = bx + Math.sin(k * 12.9) * 120, py = by + 2 + ((k * 7.3) % 30); g.fillStyle = 'rgba(255,246,214,' + (0.20 * beamA * (0.5 + 0.5 * Math.sin(t * 4.1 + k * 2.3))) + ')'; g.fillRect(px + Math.sin(t * 1.2 + k) * 4, py, 9 + (k % 4) * 3, 0.9); }
       g.restore();
     }
 
-    // rain
+    // rain, brighter where it crosses the beam
     if (storm > 0.05) {
-      g.strokeStyle = 'rgba(170,200,220,' + 0.22 * storm + ')'; g.lineWidth = 1; g.beginPath();
-      for (i = 0; i < rain.length; i++) {
-        var r = rain[i]; r.y += r.v * v.dt; r.x -= r.v * 0.28 * v.dt;
-        if (r.y > H) { r.y = -20; r.x = Math.random() * (W + 120); }
-        g.moveTo(r.x, r.y); g.lineTo(r.x - r.l * 0.28, r.y + r.l);
+      var slope = (bx - 480) / (by + 60 + 60);
+      for (var pass = 0; pass < 2; pass++) {
+        g.strokeStyle = pass ? 'rgba(255,240,205,' + 0.5 * storm * beamA + ')' : 'rgba(170,200,222,' + 0.22 * storm + ')';
+        g.lineWidth = pass ? 1.1 : 0.9; g.beginPath();
+        for (k = 0; k < rain.length; k++) {
+          var r = rain[k];
+          if (!pass) { r.y += r.v * v.dt * (0.7 + r.z * 0.6); r.x -= r.v * 0.3 * v.dt; if (r.y > H) { r.y = -20; r.x = Math.random() * (W + 160); } }
+          var inBeam = Math.abs(r.x - (480 + slope * (r.y + 60))) < 26 + r.y * 0.28;
+          if ((pass === 1) !== inBeam) continue;
+          g.moveTo(r.x, r.y); g.lineTo(r.x - r.l * 0.3, r.y + r.l);
+        }
+        g.stroke();
       }
-      g.stroke();
     }
-    // lightning
-    if (v.flash > 0.01) { g.fillStyle = 'rgba(200,220,255,' + v.flash * (v.reduceFlash ? 0.08 : 0.42) + ')'; g.fillRect(0, 0, W, H); }
+    // whole-scene flash
+    if (flash > 0.01) { g.fillStyle = 'rgba(200,220,255,' + flash * (v.reduceFlash ? 0.05 : 0.22) + ')'; g.fillRect(0, 0, W, H); }
 
-    // window frame + vignette
-    var vg = g.createRadialGradient(W / 2, H / 2, 150, W / 2, H / 2, 560);
-    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.5)');
+    // the lantern room: glass, iron, and the sill
+    var vg = g.createRadialGradient(W / 2, H / 2 - 20, 170, W / 2, H / 2, 600);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.55)');
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
     if (!v.noFrame) {
-    g.fillStyle = '#05080b';
-    g.fillRect(0, 0, W, 7); g.fillRect(0, H - 7, W, 7); g.fillRect(0, 0, 7, H); g.fillRect(W - 7, 0, 7, H);
-    g.fillRect(W / 3 - 3, 0, 6, H); g.fillRect(2 * W / 3 - 3, 0, 6, H);
-    // compass labels on the sill
-    g.font = '600 11px ui-monospace, Consolas, monospace'; g.textAlign = 'center';
-    g.fillStyle = 'rgba(232,190,120,' + (0.35 + 0.5 * (1 - Math.max(0, south))) + ')'; g.fillText('NORTH CHANNEL', NORTH_X, H - 38);
-    g.fillStyle = 'rgba(232,190,120,' + (0.35 + 0.5 * Math.max(0, south)) + ')'; g.fillText('SOUTH GAP', SOUTH_X, H - 38);
+      if (storm > 0.1) {                                 // water running down the glass
+        g.strokeStyle = 'rgba(190,215,235,' + 0.16 * storm + ')'; g.lineWidth = 1.2; g.lineCap = 'round'; g.beginPath();
+        for (k = 0; k < drops.length; k++) { var d = drops[k]; d.y += d.v * v.dt * (0.6 + 0.4 * Math.sin(t + d.p)); if (d.y > H) { d.y = -10; d.x = Math.random() * W; } g.moveTo(d.x + Math.sin(d.y * 0.07 + d.p) * 2, d.y); g.lineTo(d.x + Math.sin((d.y + d.l) * 0.07 + d.p) * 2, d.y + d.l); }
+        g.stroke(); g.lineCap = 'butt';
+      }
+      var iron = mix('#04070a', '#1a1614', dawn * 0.5), edge = 'rgba(232,190,120,' + (0.10 + 0.14 * power) + ')';
+      g.fillStyle = iron;
+      g.fillRect(0, 0, W, 9); g.fillRect(0, 0, 9, H); g.fillRect(W - 9, 0, 9, H);
+      g.fillRect(W / 3 - 4, 0, 8, H); g.fillRect(2 * W / 3 - 4, 0, 8, H);
+      g.fillStyle = edge; g.fillRect(W / 3 + 4, 9, 0.8, H - 60); g.fillRect(2 * W / 3 + 4, 9, 0.8, H - 60); g.fillRect(9, 9, 0.8, H - 60);
+      for (k = 0; k < 9; k++) { g.fillStyle = 'rgba(232,190,120,0.16)'; g.beginPath(); g.arc(W / 3, 26 + k * 40, 1.3, 0, TAU); g.arc(2 * W / 3, 26 + k * 40, 1.3, 0, TAU); g.fill(); }
+      // lamp housing above the window: brass, with the lens glow
+      var hx = 480;
+      g.fillStyle = iron; g.beginPath(); g.moveTo(hx - 92, 0); g.quadraticCurveTo(hx, 34, hx + 92, 0); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(232,190,120,' + (0.25 + 0.3 * power) + ')'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(hx - 92, 0.6); g.quadraticCurveTo(hx, 34.6, hx + 92, 0.6); g.stroke();
+      var lens = g.createRadialGradient(hx, 4, 0, hx, 4, 60); lens.addColorStop(0, 'rgba(255,240,200,' + 0.75 * power * (1 - dawn) + ')'); lens.addColorStop(1, 'rgba(255,240,200,0)');
+      g.fillStyle = lens; g.beginPath(); g.arc(hx, 4, 60, 0, TAU); g.fill();
+      // sill, with the keeper's things in silhouette
+      var sill = g.createLinearGradient(0, H - 26, 0, H); sill.addColorStop(0, mix('#0b0d0e', '#2a1f18', 0.5)); sill.addColorStop(1, '#030405');
+      g.fillStyle = sill; g.fillRect(0, H - 24, W, 24);
+      g.fillStyle = 'rgba(232,190,120,' + (0.18 + 0.2 * power) + ')'; g.fillRect(0, H - 24, W, 0.9);
+      g.fillStyle = '#030405';
+      g.fillRect(70, H - 44, 2.4, 22); g.beginPath(); g.ellipse(71, H - 48, 5, 7, 0, 0, TAU); g.fill(); g.fillRect(60, H - 24.5, 22, 2.5);                 // microphone
+      g.fillRect(852, H - 37, 16, 14); g.beginPath(); g.arc(870, H - 30, 5, -1.2, 1.2); g.lineWidth = 2; g.strokeStyle = '#030405'; g.stroke();             // mug
+      g.beginPath(); g.moveTo(760, H - 24); g.lineTo(766, H - 31); g.lineTo(812, H - 31); g.lineTo(818, H - 24); g.closePath(); g.fill();                  // logbook
+      if (power > 0.3 && dawn < 0.6) { g.strokeStyle = 'rgba(200,210,220,0.14)'; g.lineWidth = 1; g.beginPath(); for (k = 0; k < 2; k++) { g.moveTo(857 + k * 6, H - 39); g.bezierCurveTo(853 + k * 6 + Math.sin(t * 1.4 + k) * 4, H - 48, 862 + k * 6 + Math.sin(t * 1.1 + k) * 4, H - 54, 858 + k * 6, H - 64); } g.stroke(); }
+      // names on the glass
+      g.font = '600 10.5px ui-monospace, Consolas, monospace'; g.textAlign = 'center';
+      g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * north) + ')'; g.fillText('NORTH CHANNEL', NORTH_X, H - 34);
+      g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * clamp(south)) + ')'; g.fillText('SOUTH GAP', SOUTH_X, H - 34);
     }
     if (power < 1) { g.fillStyle = 'rgba(0,0,0,' + (1 - power) * 0.55 + ')'; g.fillRect(0, 0, W, H); }
   }
 
-  function buoy(g, x, y, col, a, t) {
-    var by = y + Math.sin(t * 1.5 + x) * 2;
-    g.fillStyle = '#0a0f14'; g.fillRect(x - 2, by - 12, 4, 13);
-    g.globalAlpha = Math.max(0, Math.min(1, a)); g.fillStyle = col; g.beginPath(); g.arc(x, by - 14, 2.6, 0, 6.3); g.fill(); g.globalAlpha = 1;
-  }
-  function shadeRock(l) { l = Math.max(0, Math.min(1, l)); return 'rgb(' + Math.floor(3 + 99 * l) + ',' + Math.floor(5 + 92 * l) + ',' + Math.floor(8 + 81 * l) + ')'; }
-  function mix(a, b, k) {
-    k = Math.max(0, Math.min(1, k));
-    var pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
-    var r = (pa >> 16) + ((pb >> 16) - (pa >> 16)) * k, gr = ((pa >> 8) & 255) + (((pb >> 8) & 255) - ((pa >> 8) & 255)) * k, bl = (pa & 255) + ((pb & 255) - (pa & 255)) * k;
-    return '#' + (0x1000000 + ((r | 0) << 16) + ((gr | 0) << 8) + (bl | 0)).toString(16).slice(1);
+  function buoy(g, x, y, col, a, t, lit) {
+    var by = y + Math.sin(t * 1.5 + x) * 2.2, tl = Math.sin(t * 1.2 + x) * 0.12;
+    g.save(); g.translate(x, by); g.rotate(tl);
+    g.fillStyle = mix('#0a0f14', col, 0.25 + 0.4 * lit); g.beginPath(); g.moveTo(-4, 0); g.lineTo(4, 0); g.lineTo(2, -9); g.lineTo(-2, -9); g.closePath(); g.fill();
+    g.fillStyle = '#0a0f14'; g.fillRect(-0.7, -15, 1.4, 6);
+    var al = clamp(a), halo = g.createRadialGradient(0, -16, 0, 0, -16, 9); halo.addColorStop(0, rgba(col, 0.9 * al)); halo.addColorStop(1, rgba(col, 0));
+    g.fillStyle = halo; g.beginPath(); g.arc(0, -16, 9, 0, TAU); g.fill();
+    g.restore();
+    if (a > 0.5) glitter(g, x, by, col, t, 4, 0.4);
   }
 
   root.Scene = { draw: draw, NORTH_X: NORTH_X, SOUTH_X: SOUTH_X, W: W, H: H };

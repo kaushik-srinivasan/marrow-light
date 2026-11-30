@@ -46,7 +46,7 @@ function makeGame() {
   };
   win.window = win; win.Story = require('../js/story.js');
   vm.createContext(win);
-  for (const f of ['scene.js', 'main.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), win, { filename: f });
+  for (const f of ['scene.js', 'portraits.js', 'main.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), win, { filename: f });
   const G = win.__game, $ = document.getElementById;
   const api = {
     G, $, Story: win.Story,

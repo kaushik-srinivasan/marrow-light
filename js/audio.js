@@ -7,6 +7,7 @@
   var ctx = null, master, lowpass, voiceBus, voiceGain, staticGain, whistle, whistleGain, ambGain, musicGain;
   var manifest = { vo: [], sfx: [] }, buffers = {}, loading = {};
   var current = null, muted = false, themeNodes = null, outNode = null;
+  var genSrc = null, genGain = null, rainGain = null, seaGain = null;
   var BASE = { tob: 104, ada: 196, hal: 82, nell: 330 };
 
   function noiseBuffer(seconds, brown) {
@@ -59,7 +60,7 @@
     musicGain = ctx.createGain(); musicGain.gain.value = 0; musicGain.connect(master);
 
     return fetch('audio/manifest.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (m) { if (m) { manifest.vo = m.vo || []; manifest.sfx = m.sfx || []; } preload(); useSfxOverrides(); })
+      .then(function (m) { if (m) { manifest.vo = m.vo || []; manifest.sfx = m.sfx || []; manifest.amb = m.amb || []; } preload(); useSfxOverrides(); ambientLayers(); })
       .catch(function () {});
   }
 
@@ -84,6 +85,45 @@
       });
     }
     ['horn', 'theme'].forEach(function (k) { if (manifest.sfx.indexOf(k) >= 0) load('sfx/' + k); });
+  }
+
+  /* Recorded ambience (CC0, BigSoundBank): sea on rocks, rain on glass, the generator.
+     Files end with a copy of their first 0.8 s so loopStart/loopEnd can skip the mp3 padding. */
+  function ambLoop(name, len, dest) {
+    return load('amb/' + name).then(function (buf) {
+      if (!buf) return null;
+      var s = ctx.createBufferSource(); s.buffer = buf; s.loop = true; s.loopStart = 0.2; s.loopEnd = 0.2 + len;
+      s.connect(dest); s.start(0, 0.2); return s;
+    });
+  }
+  function ambientLayers() {
+    var amb = manifest.amb || [];
+    if (amb.indexOf('sea') >= 0) {
+      var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1500;
+      seaGain = ctx.createGain(); seaGain.gain.value = 0.55; lp.connect(seaGain); seaGain.connect(ambGain); ambLoop('sea', 24, lp);
+    }
+    if (amb.indexOf('rain') >= 0) {
+      rainGain = ctx.createGain(); rainGain.gain.value = 0.5; rainGain.connect(ambGain);
+      ambLoop('rain', 16, rainGain).then(function (s) { if (s && stormSynth[1]) stormSynth[1].gain.value = 0.008; });
+    }
+    if (amb.indexOf('generator') >= 0) {
+      var glp = ctx.createBiquadFilter(); glp.type = 'lowpass'; glp.frequency.value = 700;
+      genGain = ctx.createGain(); genGain.gain.value = 0; glp.connect(genGain); genGain.connect(master);
+      ambLoop('generator', 8, glp).then(function (s) { genSrc = s; });
+    }
+  }
+  /* The generator under the floor: quieter and slower as the fuel goes. level 0..1, or -1 for dead. */
+  function generator(level) {
+    if (!ctx || !genGain) return;
+    var t = ctx.currentTime;
+    if (level < 0) { genGain.gain.setTargetAtTime(0, t, 0.9); if (genSrc) genSrc.playbackRate.setTargetAtTime(0.35, t, 0.8); return; }
+    genGain.gain.setTargetAtTime(0.10 + 0.07 * level, t, 0.6);
+    if (genSrc) genSrc.playbackRate.setTargetAtTime(0.78 + 0.22 * level, t, 0.8);
+  }
+  function weather(storm) {
+    if (!ctx) return;
+    if (rainGain) rainGain.gain.setTargetAtTime(0.5 * storm, ctx.currentTime, 2.5);
+    if (seaGain) seaGain.gain.setTargetAtTime(0.3 + 0.25 * storm, ctx.currentTime, 2.5);
   }
 
   function load(key) {
@@ -261,7 +301,7 @@
   root.Sound = {
     init: init, speak: speak, stop: stop, finish: finish, setTuning: setTuning, ambience: ambience,
     click: click, lever: lever, transmit: transmit, thunder: thunder, horn: horn, chime: chime,
-    powerDown: powerDown, powerUp: powerUp, theme: theme, setMuted: setMuted,
+    powerDown: powerDown, powerUp: powerUp, theme: theme, setMuted: setMuted, generator: generator, weather: weather,
     isMuted: function () { return muted; },
     hasVoices: function () { return manifest.vo.length > 0; },
     speaking: function () { return !!current; },

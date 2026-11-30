@@ -2,7 +2,14 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var scene = $('scene').getContext('2d'), dial = $('dial').getContext('2d'), scope = $('scope').getContext('2d');
+  var scene = $('scene').getContext('2d'), dial = $('dial').getContext('2d'), scope = $('scope').getContext('2d'), portrait = $('portrait').getContext('2d');
+  /* Size a canvas's pixel buffer to its on-screen size (capped), and return the scale from logical units. */
+  function fit(cv, lw, lh, cap) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), cw = cv.clientWidth || lw;
+    var w = Math.min(cap || 2560, Math.max(lw * 0.5, Math.round(cw * dpr))), h = Math.round(w * lh / lw);
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    return w / lw;
+  }
   var ST = Story.STATIONS, KEYS = ['nell', 'tob', 'ada', 'hal'];
   var LOCK = 0.55;
 
@@ -61,6 +68,7 @@
     $('lampN').classList.toggle('on', S.lamp === 'north'); $('lampS').classList.toggle('on', S.lamp === 'south');
     $('standdown').hidden = !(G.phase === 'play' && Story.canStandDown(S));
     $('wait').hidden = G.phase !== 'play' || S.over;
+    if (G.phase === 'play') Sound.generator(left / Story.MAX_TX);
   }
 
   // ---------- choices ----------
@@ -127,18 +135,18 @@
     G.phase = 'dying'; G.standing = stoodDown; clearChoices(); hud();
     if (G.line) { Sound.stop(); G.line = null; }
     if (stoodDown) toast('You bank the generator and wait for morning.', '');
-    else { Sound.powerDown(); toast('The generator dies. The lamp holds on its last charge, pointing ' + G.S.lamp.toUpperCase() + '.', 'bad'); }
+    else { Sound.powerDown(); Sound.generator(-1); toast('The generator dies. The lamp holds on its last charge, pointing ' + G.S.lamp.toUpperCase() + '.', 'bad'); }
     setSub('', stoodDown ? 'The radio hums. Nothing more to say tonight.' : 'The dial goes dark under your hand.', 'dim');
     G.endTimer = G.t + (stoodDown ? 2.6 : 4.2);
   }
   function showEnd() {
     var F = Story.finalize(G.S);
     G.phase = 'end';
-    Sound.powerUp(); Sound.ambience(0.16); Sound.theme(true, F.key === 'all' || F.key === 'breathing');
+    Sound.powerUp(); Sound.ambience(0.3); Sound.weather(0); Sound.generator(-1); Sound.theme(true, F.key === 'all' || F.key === 'breathing');
     var found = getFound(); if (found.indexOf(F.key) < 0) { found.push(F.key); try { localStorage.setItem('marrow.endings', JSON.stringify(found)); } catch (e) {} }
     $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = '';
     $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false;
-    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io).';
+    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0).';
     $('end').hidden = false; $('end').classList.remove('fade');
     G.epi = { lines: F.lines.slice(), i: -1, el: null, text: '', t0: 0, dur: 1, done: false, F: F, found: found, waitUntil: G.t + 2.2 };
   }
@@ -168,7 +176,7 @@
   function begin() {
     G.reduce = $('reduce').checked;
     Sound.init().then(function () {
-      Sound.theme(false); Sound.powerUp(); Sound.ambience(0.5);
+      Sound.theme(false); Sound.powerUp(); Sound.ambience(0.5); Sound.weather(1);
       var keep = { reduce: G.reduce, t: G.t, last: G.last };
       G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq; G.line = null; G.readyAt = { tob: G.t + 1.6 };
       G.lockT = 0; G.power = 1; G.dawn = 0; G.lastWord = null; G.epi = null; G.hintT = 0; G.hinted = false;
@@ -261,14 +269,26 @@
       }
     } else { Sound.setTuning(0, 0, 300); }
 
+    var sk = fit($('scene'), 960, 400); scene.setTransform(sk, 0, 0, sk, 0, 0);
     Scene.draw(scene, { t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame });
-    drawDial(b); drawScope(b, dt);
+    drawDial(b); drawScope(b, dt); drawPortrait(b);
     $('sig').style.width = Math.round((G.line ? signal(G.line.st) : b.s) * 100) + '%';
     requestAnimationFrame(frame);
   }
 
   // ---------- dial + scope ----------
+  function drawPortrait(b) {
+    var cv = $('portrait'), who = null, sig = 0, talk = false;
+    fit(cv, 120, 140, 480);
+    if (G.phase === 'play') {
+      if (G.line) { who = G.line.st; sig = signal(who); talk = G.line.started; }
+      else if (b.st && b.s > 0.06) { who = b.st; sig = b.s; }
+      if (who === 'nell' && !G.S.met.nell) who = 'unknown';
+    } else if (G.phase === 'end') { who = 'tob'; sig = 1; talk = !!(G.epi && G.epi.playing); }
+    Portraits.draw(portrait, cv.width, cv.height, who, G.t, talk, sig);
+  }
   function drawDial(b) {
+    var dk = fit($('dial'), 960, 84); dial.setTransform(dk, 0, 0, dk, 0, 0);
     var g = dial, W = 960, H = 84, x, i, lit = G.phase === 'dying' || G.phase === 'end' ? Math.max(0.15, G.power) : 1;
     var bg = g.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, shade('#3b2a10', lit)); bg.addColorStop(0.5, shade('#6a4a17', lit)); bg.addColorStop(1, shade('#2a1d0b', lit));
@@ -303,13 +323,13 @@
   }
   var scopePh = 0;
   function drawScope(b, dt) {
-    var g = scope, W = 150, H = 64, s = G.line ? signal(G.line.st) : b.s, talking = G.line && G.line.started;
+    var g = scope, W = 150, H = 40, s = G.line ? signal(G.line.st) : b.s, talking = G.line && G.line.started;
     g.fillStyle = 'rgba(6,16,12,0.5)'; g.fillRect(0, 0, W, H);
     scopePh += dt * 9;
     g.strokeStyle = 'rgba(125,255,184,' + (G.phase === 'end' || G.phase === 'title' ? 0.25 : 0.9) + ')'; g.lineWidth = 1.3; g.beginPath();
     for (var x = 0; x <= W; x += 3) {
-      var car = Math.sin(x * 0.16 + scopePh) * s * (talking ? 10 + 12 * Math.abs(Math.sin(G.t * 9 + x * 0.05) * Math.sin(G.t * 3.1)) : 7);
-      var y = H / 2 + car + (Math.random() - 0.5) * 30 * (1 - s) * (G.phase === 'play' ? 1 : 0.15);
+      var car = Math.sin(x * 0.16 + scopePh) * s * (talking ? 6 + 8 * Math.abs(Math.sin(G.t * 9 + x * 0.05) * Math.sin(G.t * 3.1)) : 5);
+      var y = H / 2 + car + (Math.random() - 0.5) * 20 * (1 - s) * (G.phase === 'play' ? 1 : 0.15);
       if (x) g.lineTo(x, y); else g.moveTo(x, y);
     }
     g.stroke();

@@ -32,7 +32,7 @@
     </div>
 
     <div id="rx">
-      <div id="meter"><canvas id="scope" width="150" height="64"></canvas><div id="sigbar"><i id="sig"></i></div></div>
+      <div id="meter"><canvas id="portrait" width="240" height="280" aria-label="Who is on the air"></canvas><canvas id="scope" width="150" height="40"></canvas><div id="sigbar"><i id="sig"></i></div></div>
       <div id="sub" title="Click or press Space to skip the line">
         <div id="who">&nbsp;</div>
         <div id="line"></div>
@@ -61,7 +61,7 @@
       <label class="opt"><input type="checkbox" id="reduce"> Reduce lightning flashes</label>
       <p class="fine">Headphones recommended &middot; about five minutes &middot; six endings<br><span id="found"></span></p>
       <p class="fine warn">Contains flashing light (lightning) and people in peril at sea.</p>
-      <p class="fine">Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a> (elevenlabs.io).</p>
+      <p class="fine">Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a> (elevenlabs.io).<br>Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0).</p>
     </div>
   </section>
 
@@ -75,13 +75,14 @@
         <button id="again">KEEP THE WATCH AGAIN</button>
       </div>
       <button id="skipend" class="ghost">skip</button>
-      <p class="fine credits" id="credits">Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io).</p>
+      <p class="fine credits" id="credits">Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0).</p>
     </div>
   </section>
 </main>
 <script src="js/story.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/portraits.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
