@@ -27,7 +27,7 @@ class El {
   getBoundingClientRect() { return { left: 0, width: 960 }; }
   setPointerCapture() {}
 }
-function makeGame() {
+function makeGame(twoActs) {
   const els = {}; let now = 0; const speaking = { cur: null }; let raf = null; const keyH = {};
   const document = {
     getElementById: id => els[id] || (els[id] = new El(id)), createElement: () => new El(),
@@ -48,6 +48,7 @@ function makeGame() {
   vm.createContext(win);
   for (const f of ['scene.js', 'portraits.js', 'main.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'), win, { filename: f });
   const G = win.__game, $ = document.getElementById;
+  G.oneAct = !twoActs;     // the original tests cover the storm on its own
   const api = {
     G, $, Story: win.Story,
     step(sec) {
@@ -58,6 +59,7 @@ function makeGame() {
       }
     },
     tune(st) { G.pos = win.Story.STATIONS[st].freq; api.step(1); },
+    lamp(side) { $(side === 'south' ? 'lampS' : 'lampN').click(); },
     hear(max = 60) { let t = 0, idle = 0; while ((G.line || !$('choices').children.length) && t < max) { api.step(0.5); t += 0.5; idle = G.line ? 0 : idle + 1; if (idle > 6) break; } },
     say(st, needle) {
       api.tune(st); api.hear();
@@ -131,10 +133,52 @@ runs['push-to-talk matching picks the right reply or refuses'] = function (g) {
   assert(m(['take the south gap'], ['Take the South Gap. The lamp will be on it.', 'Go north. The Channel is safer.']) === 0, 'south');
   assert(m(['go north'], ['Take the South Gap. The lamp will be on it.', 'Go north. The Channel is safer.']) === 1, 'north');
 };
+const TWO = {
+  "two acts: all hands home, then the keeper's log"(g) {
+    g.tune('tob'); g.hear(); g.tune('nell'); g.hear(); g.lamp('south');
+    g.say('ada', 'South Gap'); g.say('hal', 'hold offshore'); g.say('hal', 'Three crew');
+    g.say('ada', 'child adrift'); g.say('tob', 'Which approach'); g.tune('ada'); g.hear();
+    g.lamp('north'); g.say('hal', 'Come in'); g.$('wait').click(); g.step(1); g.$('wait').click(); g.step(1);
+    g.$('standdown').click(); g.step(8);
+    assert(g.G.S.act === 2 && g.G.phase === 'play', 'act 2 started: ' + g.G.phase);
+    assert(Object.keys(g.G.S.a2.cases).sort().join() === 'mob,petrel', 'cases ' + Object.keys(g.G.S.a2.cases));
+    assert(g.$('lblgen').textContent === 'HAND CRANK' && /pips|/.test(''), 'hud relabelled');
+    g.tune('tob'); g.hear(); assert(g.G.S.at.tob === 't2_menu', 'briefing + Nell heard, at ' + g.G.S.at.tob);
+    g.say('tob', 'Put Nell on'); assert(g.G.S.a2.datum === 'good', 'datum from Nell');
+    g.say('life', 'man overboard'); assert(g.G.S.tick === 1, 'telling the lifeboat who is free: tick ' + g.G.S.tick);
+    g.lamp('south'); g.say('life', 'Steer for my flashes'); assert(g.G.S.a2.commit === 2 && g.G.S.a2.quality === 'good', 'committed');
+    g.say('nell', 'turn round now'); g.tune('tob'); g.$('wait').click(); g.step(1);
+    assert(g.G.S.a2.life === 'found', 'lifeboat found him: ' + g.G.S.a2.life);
+    g.lamp('north'); g.tune('life'); g.hear();
+    g.say('tob', 'All of it'); g.say('tob', 'I gave the order'); g.tune('tob'); g.hear();
+    assert(g.G.S.a2.logDone && !g.$('standdown').hidden, 'log closed');
+    g.$('standdown').click();
+    assert(g.finish() === 'ALL HANDS HOME', 'storm title ' + g.$('endtitle').textContent);
+    assert(g.$('endsub').textContent === "THE KEEPER'S LOG", 'log title ' + g.$('endsub').textContent);
+    assert(g.$('loglines').children.length === 7, 'epilogue lines ' + g.$('loglines').children.length);
+  },
+  'two acts: silence, then silence again (one run, never sent)'(g) {
+    g.tune('tob'); g.hear(); for (let i = 0; i < 9; i++) { g.$('wait').click(); g.step(0.6); }
+    g.step(8); assert(g.G.S.act === 2, 'act 2');
+    g.tune('tob'); g.hear();
+    for (let i = 0; i < 7; i++) { g.$('wait').click(); g.step(0.6); }
+    assert(g.G.S.a2.life === 'never' && g.G.S.tick === 7 && g.$('wait').hidden, 'bar closed, crank spent: ' + g.G.S.a2.life + ' ' + g.G.S.tick);
+    g.tune('tob'); g.hear(); g.say('tob', 'All of it'); g.tune('tob'); g.hear();
+    assert(g.G.S.a2.logDone, 'log can still be closed with no crank left');
+    g.$('standdown').click(); g.finish();
+    assert(g.$('endsub').textContent === 'ONE RUN', 'log title ' + g.$('endsub').textContent);
+    g.$('again').click(); g.step(1); assert(g.G.S.act === 1 && g.G.S.tick === 0 && g.$('lblgen').textContent === 'GENERATOR', 'restart is a clean act 1');
+  }
+};
 let fail = 0;
 for (const [name, fn] of Object.entries(runs)) {
   const g = makeGame();
   try { fn(g); console.log('PASS', name, '->', g.$('endtitle').textContent || '(n/a)'); }
   catch (e) { fail++; console.log('FAIL', name, '\n   ', e.message.slice(0, 700)); }
+}
+for (const [name, fn] of Object.entries(TWO)) {
+  const g = makeGame(true);
+  try { fn(g); console.log('PASS', name, '->', g.$('endtitle').textContent + ' / ' + g.$('endsub').textContent); }
+  catch (e) { fail++; console.log('FAIL', name, '\n   ', e.message.slice(0, 900)); }
 }
 process.exit(fail ? 1 : 0);

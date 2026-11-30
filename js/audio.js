@@ -15,7 +15,8 @@
     tob: { rate: 1.0, low: 4, peak: [900, 0], hp: 120 },        // shore station: a full, warm landline
     ada: { rate: 1.03, low: -3, peak: [1900, 6], hp: 260 },     // small trawler set: mid-forward and urgent
     hal: { rate: 0.95, low: 6, peak: [500, 3], hp: 90 },        // the ferry's big set: deep and unhurried
-    nell: { rate: 1.07, low: -9, peak: [2700, 5], hp: 520 }     // a toy set: thin, bright and small
+    nell: { rate: 1.07, low: -9, peak: [2700, 5], hp: 520 },    // a toy set: thin, bright and small
+    life: { rate: 0.98, low: 1, peak: [1400, 4], hp: 220 }      // the lifeboat: a wet handset over an engine
   };
   var BASE = { tob: 104, ada: 196, hal: 82, nell: 330 };
 
@@ -192,6 +193,20 @@
   }
 
   /* Speak a line. opts.onStart(duration) fires when audio begins, opts.onEnd() when it completes. */
+  /* A line with no voice file yet arrives by teleprinter: a mechanical clatter that lasts as long as the text takes to print. */
+  function teleVoice(text, soft) {
+    var dur = Math.max(2.2, Math.min(15, text.length / (soft ? 26 : 21))), n = Math.floor(dur * 13), t0 = ctx.currentTime + 0.05, lv = soft ? 0.035 : 0.11;
+    var src = ctx.createBufferSource(); src.buffer = noiseBuffer(0.5, false); src.loop = true;
+    var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600; bp.Q.value = 3;
+    var g = ctx.createGain(); g.gain.value = 0; src.connect(bp); bp.connect(g); g.connect(master);
+    for (var i = 0; i < n; i++) {
+      var tt = t0 + i / 13 + (i % 7 === 6 ? 0.03 : 0);
+      if ((i * 7) % 11 === 0) continue;                         // spaces
+      g.gain.setValueAtTime(0.0001, tt); g.gain.exponentialRampToValueAtTime(lv, tt + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, tt + 0.045);
+    }
+    src.start(t0); src.stop(t0 + dur + 0.1);
+    return { node: src, duration: dur + 0.3 };
+  }
   function speak(id, text, st, opts) {
     stop();
     var tone = TONE[st] || TONE.tob;
@@ -206,7 +221,7 @@
         var s = ctx.createBufferSource(); s.buffer = buf; s.playbackRate.value = h.rate; s.connect(voiceIn); s.start(ctx.currentTime + 0.05);
         h.src = s; dur = buf.duration / h.rate + 0.1;
       } else {
-        var b = blipVoice(text, st); h.src = b.node; dur = b.duration;
+        var b = opts.tele ? teleVoice(text, opts.soft) : blipVoice(text, st); h.src = b.node; dur = b.duration;
       }
       h.start = ctx.currentTime; h.duration = dur;
       if (opts.onStart) opts.onStart(dur);
@@ -343,6 +358,7 @@
     powerDown: powerDown, powerUp: powerUp, theme: theme, setMuted: setMuted, generator: generator, weather: weather,
     isMuted: function () { return muted; },
     hasVoices: function () { return manifest.vo.length > 0; },
+    hasVoice: function (id) { return manifest.vo.indexOf(id) >= 0; },
     clarity: function () { return clarityNow; },
     speaking: function () { return !!current; },
     /* A MediaStream of the final mix, for capturing gameplay audio. */

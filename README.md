@@ -1,11 +1,13 @@
 # Marrow Light
 
-A five-minute interactive radio drama played on a marine-band dial.
+A twelve-minute interactive radio drama in two parts, played on a marine-band dial.
 
 **Play it:** https://kaushik-srinivasan.github.io/marrow-light/
 
 You are the relief keeper at Marrow Light on the worst night of the year. Turn the dial to find voices in the
-static, answer them, and decide where a single lamp points. Every transmission burns the generator. Six endings.
+static, answer them, and decide where a single lamp points. Every transmission burns the generator. Then the generator dies, and the night is only half over: a hand crank, a lamp that can only flash, one lifeboat with one run, and a log to write before dawn. Six endings to the storm, five to the log.
+
+Lines that do not have a recorded voice yet arrive by teleprinter.
 
 ## Controls
 - Drag the dial, or use the arrow keys (Shift for fine tuning)

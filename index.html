@@ -20,8 +20,8 @@
 
   <section id="console">
     <div id="gauges">
-      <div class="gauge"><span class="lbl">GENERATOR</span><span id="pips"></span></div>
-      <div class="gauge"><span class="lbl">SOUTH GAP</span><span id="tide">OPEN</span></div>
+      <div class="gauge"><span class="lbl" id="lblgen">GENERATOR</span><span id="pips"></span></div>
+      <div class="gauge"><span class="lbl" id="lbltide">SOUTH GAP</span><span id="tide">OPEN</span></div>
       <div class="gauge"><span id="onair">ON AIR</span></div>
       <div class="gauge lampbox"><span class="lbl">LAMP</span>
         <button id="lampN" class="lamp">&#9664; NORTH</button><button id="lampS" class="lamp">SOUTH &#9654;</button>
@@ -62,7 +62,7 @@
       </ul>
       <div><button id="begin">BEGIN THE WATCH</button></div>
       <label class="opt"><input type="checkbox" id="reduce"> Reduce lightning flashes</label>
-      <p class="fine">Headphones recommended &middot; about five minutes &middot; six endings &middot; captions always on<br>Optional in Chrome: hold V and answer the radio out loud (your browser's speech recognition; nothing is stored by the game)<br><span id="found"></span></p>
+      <p class="fine">Headphones recommended &middot; two parts, about twelve minutes &middot; six endings to the storm, five to the log &middot; captions always on<br>Optional in Chrome: hold V and answer the radio out loud (your browser's speech recognition; nothing is stored by the game)<br><span id="found"></span></p>
       <p class="fine warn">Contains flashing light (lightning) and people in peril at sea.</p>
       <p class="fine">Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a> (elevenlabs.io).<br>Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0).</p>
     </div>
@@ -73,6 +73,7 @@
       <p class="eyebrow">KEEPER&#39;S LOG</p>
       <div id="loglines"></div>
       <h2 id="endtitle"></h2>
+      <h3 id="endsub"></h3>
       <p class="fine" id="endcount"></p>
       <div id="endmap" hidden aria-label="Endings map"></div>
       <div id="endbtns" hidden>

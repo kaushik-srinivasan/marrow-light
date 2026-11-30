@@ -303,7 +303,7 @@
     drawSkiff(g, ships.nell, S, t, lit, clamp(south), dawn);
 
     // the lamp: a slow breathing beam, its pool on the water, and the rain it catches
-    var bx = v.lampX + Math.sin(t * 0.8) * 16, by = 222, beamA = power * (1 - dawn) * (0.94 + 0.06 * Math.sin(t * 31));
+    var bx = v.lampX + Math.sin(t * 0.8) * 16, by = 222, beamA = power * (1 - dawn) * (0.94 + 0.06 * Math.sin(t * 31)) * (v.strobe ? ((t * 0.9) % 1 < 0.62 ? 1 : 0.06) : 1);
     if (beamA > 0.02) {
       g.save(); g.globalCompositeOperation = 'lighter';
       var dx = bx - 480, dy = by + 60, ex = 480 + dx * 1.35, ey = dy * 1.35 - 60;

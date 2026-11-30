@@ -74,13 +74,21 @@
       var tw = 0.6 + 0.4 * Math.sin(t * 7); var h = g.createRadialGradient(22, 124, 0, 22, 124, 26); h.addColorStop(0, 'rgba(255,236,170,' + 0.9 * tw + ')'); h.addColorStop(1, 'rgba(255,236,170,0)');
       g.fillStyle = h; g.fillRect(0, 96, 52, 44); poly(g, [18, 122, 26, 122, 27, 136, 17, 136], '#2a2a2e');
     },
+    life: function (g, t, talk) {                        // Coxswain Oduya: thirty years of this, and a helmet that has seen all of them
+      poly(g, [8, 140, 18, 110, 44, 99, 76, 99, 102, 110, 112, 140], '#e2671f');
+      poly(g, [44, 99, 60, 114, 76, 99, 72, 96, 60, 104, 48, 96], '#b84e12'); poly(g, [26, 112, 38, 108, 38, 140, 26, 140], '#f2e9c8'); poly(g, [82, 108, 94, 112, 94, 140, 82, 140], '#d8cfae');
+      face(g, { skin: '#6f4a35', skinDark: '#4f3324', w: 0.98, h: 1.0, dy: 2, eye: 2.3, iris: '#1c130d', look: -0.2, brow: 0.4, browCol: '#1c130d', browW: 2.4, mouthY: 1, frown: 0.2, seed: 5 }, t, talk);
+      g.fillStyle = '#f1eee6'; g.beginPath(); g.moveTo(33, 66); g.quadraticCurveTo(32, 26, 60, 25); g.quadraticCurveTo(88, 26, 87, 66); g.quadraticCurveTo(84, 52, 60, 50); g.quadraticCurveTo(36, 52, 33, 66); g.fill();
+      poly(g, [34, 50, 86, 50, 87, 55, 33, 55], '#e2671f'); line(g, [36, 62, 40, 90, 52, 98], '#2a2a2e', 2.2); line(g, [84, 62, 80, 90, 68, 98], '#2a2a2e', 2.2);
+      ell(g, 60, 33, 4, 3, '#e2671f'); for (var i = 0; i < 4; i++) line(g, [22 + i * 26, 10 + ((t * 46 + i * 11) % 18), 19 + i * 26, 18 + ((t * 46 + i * 11) % 18)], 'rgba(200,225,240,0.55)', 1);
+    },
     unknown: function (g, t) {
       poly(g, [14, 140, 22, 112, 44, 100, 76, 100, 98, 112, 106, 140], '#0e151b');
       ell(g, 60, 70, 21, 25, '#0e151b');
       g.fillStyle = 'rgba(232,190,120,' + (0.5 + 0.3 * Math.sin(t * 3)) + ')'; g.font = '600 34px Georgia, serif'; g.textAlign = 'center'; g.fillText('?', 60, 82);
     }
   };
-  var PLATE = { tob: ['TOBIAS', 'shore station'], ada: ['ADA QUILL', "Wren's Luck"], hal: ['CAPT. VALE', 'ferry Halcyon'], nell: ['NELL', 'a skiff'], unknown: ['UNKNOWN', 'weak signal'], none: ['NO SIGNAL', ''] };
+  var PLATE = { tob: ['TOBIAS', 'shore station'], life: ['COX. ODUYA', 'the lifeboat'], ada: ['ADA QUILL', "Wren's Luck"], hal: ['CAPT. VALE', 'ferry Halcyon'], nell: ['NELL', 'a skiff'], unknown: ['UNKNOWN', 'weak signal'], none: ['NO SIGNAL', ''] };
 
   /* who: 'tob' | 'ada' | 'hal' | 'nell' | 'unknown' | null.  signal 0..1.  The canvas can be any size. */
   function draw(g, cw, ch, who, t, talking, signal) {
@@ -163,6 +171,19 @@
       line(g, [-20, 2, -44, 12], '#8a6a44', 2);            // the one oar she has left
       g.restore(); rainIn(g, t, 26, 0, 0, 200, 120, 0.3);
     }
+  };
+  PANEL.life = function (g, t) {                         // the lifeboat, bows-on through a sea, searchlight working
+    var sk = g.createLinearGradient(0, 0, 0, 120); sk.addColorStop(0, '#04080f'); sk.addColorStop(1, '#0b1c29'); g.fillStyle = sk; g.fillRect(0, 0, 200, 120);
+    var hv = Math.sin(t * 1.3) * 7;
+    g.save(); g.translate(100, 70 + hv); g.rotate(Math.sin(t * 1.3 + 0.9) * 0.1);
+    var a = -2.3 + Math.sin(t * 0.7) * 0.5, bm = g.createRadialGradient(0, -30, 0, 0, -30, 110); bm.addColorStop(0, 'rgba(255,240,200,0.75)'); bm.addColorStop(1, 'rgba(255,240,200,0)');
+    g.fillStyle = bm; g.beginPath(); g.moveTo(0, -30); g.arc(0, -30, 110, a - 0.13, a + 0.13); g.closePath(); g.fill();
+    poly(g, [-30, -6, 30, -6, 20, 16, -20, 16], '#1f3d8a'); poly(g, [-30, -6, 30, -6, 27, 0, -27, 0], '#e2671f'); poly(g, [-16, -6, 16, -6, 12, -24, -12, -24], '#e9e2c9'); g.fillStyle = '#0c1220'; g.fillRect(-9, -20, 18, 7);
+    line(g, [0, -24, 0, -38], '#c9c2a9', 1.6); ell(g, 0, -30, 2.6, 2.6, '#fff6d8'); ell(g, -14, -8, 1.6, 1.6, '#ff5a4a'); ell(g, 14, -8, 1.6, 1.6, '#7dffb8');
+    g.restore();
+    g.fillStyle = '#0d2534'; g.beginPath(); g.moveTo(0, 120); g.lineTo(0, 84); for (var x = 0; x <= 200; x += 8) g.lineTo(x, 84 + Math.sin(x * 0.05 + t * 2) * 6 + Math.sin(x * 0.13 + t * 3.1) * 2); g.lineTo(200, 120); g.fill();
+    for (var k = 0; k < 9; k++) { var ph = (t * 0.9 + k * 0.13) % 1; g.fillStyle = 'rgba(225,240,246,' + (0.6 - ph * 0.6) + ')'; ell(g, 100 + (k % 2 ? 1 : -1) * (14 + ph * 46), 84 + hv * 0.4 - Math.sin(ph * 3.14) * 22, 2, 2, g.fillStyle); }
+    rainIn(g, t, 26, 0, 0, 200, 120, 0.32);
   };
   function panel(g, cw, ch, who, t, signal, S) {
     var k = Math.min(cw / 200, ch / 120);

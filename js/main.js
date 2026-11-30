@@ -10,7 +10,9 @@
     if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
     return w / lw;
   }
-  var ST = Story.STATIONS, KEYS = ['nell', 'tob', 'ada', 'hal'];
+  var ST = Story.STATIONS, KEYS1 = ['nell', 'tob', 'ada', 'hal'], KEYS2 = ['nell', 'tob', 'life', 'ada', 'hal'];
+  function keys() { return G.S.act === 2 ? KEYS2 : KEYS1; }
+  function maxTx() { return G.S.act === 2 ? Story.MAX2 : Story.MAX_TX; }
   var LOCK = 0.55;
 
   var G = {
@@ -29,10 +31,14 @@
   }
   function best() {
     var b = null, bs = 0;
-    KEYS.forEach(function (k) { var s = signal(k); if (s > bs) { bs = s; b = k; } });
+    keys().forEach(function (k) { var s = signal(k); if (s > bs) { bs = s; b = k; } });
     return { st: b, s: bs };
   }
-  function whoLabel(st) { return (st === 'nell' && G.S.met.nell) ? "NELL · A SKIFF, SOMEWHERE" : ST[st].who; }
+  function whoLabel(st) {
+    if (G.S.act === 2 && st === 'nell') return G.S.a2.cases.marker ? Story.WHO.nell : G.S.a2.cases.petrel ? Story.WHO.petrel : 'THE WEAK BAND';
+    return (st === 'nell' && G.S.met.nell) ? "NELL · A SKIFF, SOMEWHERE" : ST[st].who;
+  }
+  function lineLabel(L) { return (L.who ? Story.WHO[L.who] : whoLabel(L.st)) + (L.tele ? '  ·  BY TELEPRINTER' : ''); }
   function setSub(who, text, cls) {
     $('who').textContent = who || ' '; $('who').className = cls === 'you' ? 'you' : '';
     $('line').textContent = text || ''; $('line').className = cls === 'dim' ? 'dim' : '';
@@ -53,23 +59,34 @@
     }
   }
   function syncDelays() {
-    KEYS.forEach(function (k) { if (G.S.delay[k] > 0) { G.readyAt[k] = G.t + G.S.delay[k]; G.S.delay[k] = 0; } });
+    keys().forEach(function (k) { if (G.S.delay[k] > 0) { G.readyAt[k] = G.t + G.S.delay[k]; G.S.delay[k] = 0; } });
   }
 
   // ---------- HUD ----------
   function hud() {
-    var S = G.S, left = Story.MAX_TX - S.tick, html = '';
-    for (var i = 0; i < Story.MAX_TX; i++) html += '<i' + (i < left ? '' : ' class="off"') + '></i>';
+    var S = G.S, MX = maxTx(), left = MX - S.tick, html = '';
+    for (var i = 0; i < MX; i++) html += '<i' + (i < left ? '' : ' class="off"') + '></i>';
+    $('lblgen').textContent = S.act === 2 ? 'HAND CRANK' : 'GENERATOR'; $('lbltide').textContent = S.act === 2 ? 'HARBOUR BAR' : 'SOUTH GAP';
     $('pips').innerHTML = html; $('pips').className = left <= 2 ? 'low' : '';
     var tide = $('tide');
-    if (S.tick > Story.TIDE_TICK) { tide.textContent = 'CLOSED · LOW WATER'; tide.className = 'shut'; }
+    if (S.act === 2) {
+      var A2 = S.a2;
+      if (A2.life === 'never') { tide.textContent = 'SHUT · NO LAUNCH'; tide.className = 'shut'; }
+      else if (A2.life) { tide.textContent = A2.life === 'found' ? 'LIFEBOAT HOME' : 'LIFEBOAT HOME, EMPTY'; tide.className = A2.life === 'found' ? '' : 'shut'; }
+      else if (A2.commit != null) { tide.textContent = 'LIFEBOAT IS OUT'; tide.className = 'warn'; }
+      else if (S.tick >= Story.BAR_TICK - 1) { tide.textContent = 'CLOSING · SEND HER NOW'; tide.className = 'warn'; }
+      else { tide.textContent = 'OPEN · ' + (Story.BAR_TICK - S.tick) + ' LEFT'; tide.className = ''; }
+    }
+    else if (S.tick > Story.TIDE_TICK) { tide.textContent = 'CLOSED · LOW WATER'; tide.className = 'shut'; }
     else if (S.tick >= Story.TIDE_TICK - 1) { tide.textContent = 'TIDE DROPPING'; tide.className = 'warn'; }
     else { tide.textContent = 'OPEN'; tide.className = ''; }
+    $('lampN').textContent = S.act === 2 ? '◀ FLASH NORTH' : '◀ NORTH'; $('lampS').textContent = S.act === 2 ? 'FLASH SOUTH ▶' : 'SOUTH ▶';
+    $('standdown').textContent = S.act === 2 ? 'Close the log. Let the night end.' : 'Both ships are accounted for. End the watch.';
     $('lampN').classList.toggle('on', S.lamp === 'north'); $('lampS').classList.toggle('on', S.lamp === 'south');
     $('standdown').hidden = !(G.phase === 'play' && Story.canStandDown(S));
-    $('wait').hidden = G.phase !== 'play' || S.over;
+    $('wait').hidden = G.phase !== 'play' || S.over || (S.act === 2 && S.tick >= Story.MAX2);
     $('talk').hidden = !SpeechRec || G.phase !== 'play' || S.over;
-    if (G.phase === 'play') Sound.generator(left / Story.MAX_TX);
+    if (G.phase === 'play') Sound.generator(S.act === 2 ? -1 : left / MX);
   }
 
   // ---------- choices ----------
@@ -93,20 +110,19 @@
     if (G.phase !== 'play' || G.line) return;
     if (!Story.choose(G.S, st, i)) return;
     Sound.transmit(); G.txT = G.t;
-    var spentPip = $('pips').children && $('pips').children[Story.MAX_TX - G.S.tick];
     clearChoices();
     setSub('YOU · MARROW LIGHT', '“' + text + '”', 'you');
     syncDelays();
     G.readyAt[st] = Math.max(G.readyAt[st] || 0, G.t + 1.5);
     G.lastWord = st;
     drainEvents(); hud();
-    var sp = $('pips').children && $('pips').children[Story.MAX_TX - G.S.tick]; if (sp && sp.classList) sp.classList.add('spent');
+    var sp = $('pips').children && $('pips').children[maxTx() - G.S.tick]; if (sp && sp.classList) sp.classList.add('spent');
   }
   function passTime() {
     if (G.phase !== 'play' || G.S.over) return;
     if (G.line) { skipLine(); }
     Story.wait(G.S); Sound.click(300);
-    setSub('', 'You say nothing. The generator coughs. The night moves on.', 'dim');
+    setSub('', G.S.act === 2 ? 'You turn the crank and say nothing. The night moves on.' : 'You say nothing. The generator coughs. The night moves on.', 'dim');
     G.lastWord = null; G.shownKey = '';
     drainEvents(); hud();
   }
@@ -153,10 +169,11 @@
   // ---------- lines ----------
   function startLine(st, p) {
     Story.deliver(G.S, st);
-    var L = { st: st, id: p.id, text: p.text, t0: G.t, dur: Math.max(2, p.text.length * 0.06), started: false };
+    var L = { st: st, id: p.id, text: p.text, t0: G.t, dur: Math.max(2, p.text.length * 0.06), started: false, spk: p.spk || st, who: p.who || null, tele: false };
+    L.tele = !!p.tele && !Sound.hasVoice(p.id);     // lines without a voice file come by teleprinter
     G.line = L; clearChoices(); G.lostT = 0;
-    setSub(whoLabel(st), '');
-    Sound.speak(p.id, p.text, st, {
+    setSub(lineLabel(L), '');
+    Sound.speak(p.id, p.text, L.spk, { tele: L.tele,
       onStart: function (d) { L.dur = d; L.t0 = G.t; L.started = true; },
       onEnd: function () { if (G.line === L) endLine(); }
     });
@@ -165,7 +182,7 @@
   function endLine() {
     var L = G.line; if (!L) return;
     G.line = null;
-    setSub(whoLabel(L.st), L.text);
+    setSub(lineLabel(L), L.text);
     Story.markHeard(G.S, L.st);
     syncDelays(); drainEvents(); hud();
   }
@@ -179,24 +196,39 @@
     if (G.phase !== 'play') return;
     G.phase = 'dying'; G.standing = stoodDown; clearChoices(); hud();
     if (G.line) { Sound.stop(); G.line = null; }
-    if (stoodDown) toast('You bank the generator and wait for morning.', '');
+    if (stoodDown) toast(G.S.act === 2 ? 'You close the log.' : G.oneAct ? 'You bank the generator and wait for morning.' : 'You reach to bank the generator. It dies under your hand.', G.S.act === 2 || G.oneAct ? '' : 'bad');
     else { Sound.powerDown(); Sound.generator(-1); toast('The generator dies. The lamp holds on its last charge, pointing ' + G.S.lamp.toUpperCase() + '.', 'bad'); }
     setSub('', stoodDown ? 'The radio hums. Nothing more to say tonight.' : 'The dial goes dark under your hand.', 'dim');
     G.endTimer = G.t + (stoodDown ? 2.6 : 4.2);
   }
+  function remember(key, k) { var f = getFound(key); if (f.indexOf(k) < 0) { f.push(k); try { localStorage.setItem(key, JSON.stringify(f)); } catch (e) {} } return f; }
+  /* The generator is dead; the night is not over. */
+  function startAct2() {
+    var F = Story.finalize(G.S); remember('marrow.endings', F.key);
+    Story.startAct2(G.S);
+    G.phase = 'play'; G.line = null; G.lastWord = null; G.txT = null; G.shownIdle = null; G.readyAt = { tob: G.t + 3.2 }; G.lockT = 0;
+    G.power = 0.8; G.act2T = G.t;
+    Sound.powerUp(); Sound.generator(-1); Sound.ambience(0.5);
+    clearChoices(); $('toast').innerHTML = '';
+    toast('PART TWO \u00b7 THE LONG DARK \u00b7 02:10', 'bad');
+    toast('Hand-crank set: seven transmissions. The lamp can only flash. A new station is on the dial.', '');
+    setSub('', 'You find the crank handle in the dark, and turn it.', 'dim');
+    G.pos = ST.tob.freq;
+    hud();
+  }
   function showEnd() {
-    var F = Story.finalize(G.S);
+    var two = G.S.act === 2, F = two ? Story.finalize2(G.S) : Story.finalize(G.S);
     G.phase = 'end';
     var appEl = $('app'); if (appEl.classList) appEl.classList.add('ended');
     var sr = $('scene').getBoundingClientRect ? $('scene').getBoundingClientRect() : null;
     if (sr && sr.bottom && $('end').style.setProperty) $('end').style.setProperty('--sceneh', Math.round(sr.bottom) + 'px');
     Sound.powerUp(); Sound.ambience(0.3); Sound.weather(0); Sound.generator(-1); Sound.theme(true, F.key === 'all' || F.key === 'breathing');
-    var found = getFound(); if (found.indexOf(F.key) < 0) { found.push(F.key); try { localStorage.setItem('marrow.endings', JSON.stringify(found)); } catch (e) {} }
-    $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = '';
+    var found = remember('marrow.endings', F.key), logs = two ? remember('marrow.logs', F.log) : getFound('marrow.logs');
+    $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = ''; $('endsub').textContent = two ? F.logTitle : ''; $('endsub').className = '';
     $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false; $('endmap').hidden = true;
     $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0).';
     $('end').hidden = false; $('end').classList.remove('fade');
-    G.epi = { lines: F.lines.slice(), i: -1, el: null, text: '', t0: 0, dur: 1, done: false, F: F, found: found, waitUntil: G.t + 2.2 };
+    G.epi = { lines: F.lines.slice(), i: -1, el: null, text: '', t0: 0, dur: 1, done: false, F: F, found: found, logs: logs, waitUntil: G.t + 2.2 };
   }
   function epiNext() {
     var E = G.epi; E.i++;
@@ -205,7 +237,7 @@
     var id = E.lines[E.i]; E.text = Story.E[id];
     E.el = document.createElement('p'); $('loglines').appendChild(E.el);
     E.t0 = G.t; E.dur = Math.max(2.5, E.text.length * 0.055); E.playing = true;
-    Sound.speak(id, E.text, 'tob', {
+    Sound.speak(id, E.text, 'tob', { tele: !Sound.hasVoice(id), soft: true,
       onStart: function (d) { E.dur = d; E.t0 = G.t; },
       onEnd: function () { if (G.epi === E && E.playing) { E.el.textContent = E.text; E.playing = false; E.waitUntil = G.t + 0.7; } }
     });
@@ -214,9 +246,9 @@
     var E = G.epi; if (E.done) return; E.done = true; E.playing = false; Sound.stop();
     $('loglines').innerHTML = '';
     E.lines.forEach(function (id) { var p = document.createElement('p'); p.textContent = Story.E[id]; $('loglines').appendChild(p); });
-    $('endtitle').className = 'show';
-    $('endcount').textContent = 'Endings found: ' + E.found.length + ' of 6' + (E.F.nell === 'unheard' || E.F.nell === 'drift' ? '  ·  There was a fourth signal on the dial.' : '');
-    endingsMap(E.found, E.F.key);
+    $('endtitle').className = 'show'; $('endsub').className = 'show';
+    $('endcount').textContent = 'The storm: ' + E.found.length + ' of 6 endings found  \u00b7  The log: ' + E.logs.length + ' of 5' + (E.F.nell === 'unheard' || E.F.nell === 'drift' ? '  ·  There was a fourth signal on the dial.' : '');
+    endingsMap(E.found, E.F.key, E.logs, E.F.log);
     var ag = $('again'); if (ag.scrollIntoView) setTimeout(function () { try { ag.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {} }, 60);
     $('endbtns').hidden = false; $('skipend').hidden = true;
   }
@@ -229,8 +261,17 @@
     ['reef', 'A captain who was never given a reason.'],
     ['wren', 'The sea takes its share.']
   ];
-  function endingsMap(found, current) {
+  var LOGENDS = [
+    ['true', 'You had it all written down.'],
+    ['kind', 'You let the log be gentle.'],
+    ['keeper', 'One truth told, one burden taken.'],
+    ['onerun', 'The lifeboat came home empty.'],
+    ['hallam', 'You stayed on a channel after the captain stopped talking.']
+  ];
+  function endingsMap(found, current, logs, curLog) {
     var m = $('endmap'); m.innerHTML = '';
+    function head(t) { var h = document.createElement('div'); h.className = 'maphead'; h.textContent = t; m.appendChild(h); }
+    head('HOW THE STORM WENT');
     ENDINGS.forEach(function (e) {
       var got = found.indexOf(e[0]) >= 0, d = document.createElement('div');
       d.className = 'ending' + (got ? ' got' : '') + (e[0] === current ? ' now' : '');
@@ -238,9 +279,17 @@
       var h = document.createElement('span'); h.textContent = e[1];
       d.appendChild(t); d.appendChild(h); m.appendChild(d);
     });
+    head('WHAT THE LOG SAYS');
+    LOGENDS.forEach(function (e) {
+      var got = (logs || []).indexOf(e[0]) >= 0, d = document.createElement('div');
+      d.className = 'ending' + (got ? ' got' : '') + (e[0] === curLog ? ' now' : '');
+      var t = document.createElement('b'); t.textContent = got ? Story.LOGS[e[0]] : '? ? ?';
+      var h = document.createElement('span'); h.textContent = e[1];
+      d.appendChild(t); d.appendChild(h); m.appendChild(d);
+    });
     m.hidden = false;
   }
-  function getFound() { try { return JSON.parse(localStorage.getItem('marrow.endings') || '[]'); } catch (e) { return []; } }
+  function getFound(key) { try { return JSON.parse(localStorage.getItem(key || 'marrow.endings') || '[]'); } catch (e) { return []; } }
 
   // ---------- start / restart ----------
   function begin() {
@@ -289,7 +338,7 @@
         if (G.line.started) {
           var n = Math.floor(G.line.text.length * Math.min(1, (G.t - G.line.t0) / Math.max(0.5, G.line.dur - 0.4)));
           if (ls > 0.3) $('line').textContent = G.line.text.slice(0, n);
-          var weak = ls < 0.86, wl = whoLabel(G.line.st) + (weak ? '  \u00b7  WEAK SIGNAL, FINE-TUNE THE DIAL' : '');
+          var weak = ls < 0.86, wl = lineLabel(G.line) + (weak ? '  \u00b7  WEAK SIGNAL, FINE-TUNE THE DIAL' : '');
           if ($('who').textContent !== wl) $('who').textContent = wl;
         }
         if (ls < 0.2) { G.lostT += dt; if (G.lostT > 0.7) dropLine(); } else G.lostT = 0;
@@ -331,7 +380,7 @@
     } else if (G.phase === 'dying') {
       Sound.setTuning(0, Math.max(0, (G.endTimer - G.t) / 4) * 0.5, 300);
       if (!G.standing) G.power += (0.18 - G.power) * (1 - Math.exp(-dt * 1.2));
-      if (G.t >= G.endTimer) showEnd();
+      if (G.t >= G.endTimer) { if (G.S.act !== 2 && !G.oneAct) startAct2(); else showEnd(); }
     } else if (G.phase === 'end') {
       Sound.setTuning(1, 0.05, 300);
       G.dawn += (1 - G.dawn) * (1 - Math.exp(-dt * 0.22)); G.power += (1 - G.power) * (1 - Math.exp(-dt * 0.5));
@@ -343,7 +392,7 @@
     } else { Sound.setTuning(0, 0, 300); }
 
     var sk = fit($('scene'), 960, 400); scene.setTransform(sk, 0, 0, sk, 0, 0);
-    Scene.draw(scene, { t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame, tx: G.txT == null ? null : G.t - G.txT });
+    Scene.draw(scene, { strobe: G.phase === 'play' && S.act === 2, t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame, tx: G.txT == null ? null : G.t - G.txT });
     $('onair').classList.toggle('live', G.txT != null && G.t - G.txT < 1.5);
     drawDial(b); drawScope(b, dt); drawPortrait(b);
     $('sig').style.width = Math.round((G.line ? signal(G.line.st) : b.s) * 100) + '%';
@@ -355,9 +404,10 @@
     var cv = $('portrait'), who = null, sig = 0, talk = false;
     fit(cv, 120, 140, 480);
     if (G.phase === 'play') {
-      if (G.line) { who = G.line.st; sig = signal(who); talk = G.line.started; }
+      if (G.line) { who = G.line.spk; sig = signal(G.line.st); talk = G.line.started && !G.line.tele; }
       else if (b.st && b.s > 0.06) { who = b.st; sig = b.s; }
-      if (who === 'nell' && !G.S.met.nell) who = 'unknown';
+      if (G.S.act === 2) { if (!G.line && who === 'nell' && !G.S.a2.cases.marker) who = 'unknown'; }
+      else if (who === 'nell' && !G.S.met.nell) who = 'unknown';
     } else if (G.phase === 'end') { who = 'tob'; sig = 1; talk = !!(G.epi && G.epi.playing); }
     Portraits.draw(portrait, cv.width, cv.height, who, G.t, talk, sig);
     var pv = $('stpanel'); if (pv.clientWidth !== 0) { fit(pv, 200, 120, 800); Portraits.panel(stpanel, pv.width, pv.height, who, G.t, sig, G.S); }
@@ -378,7 +428,7 @@
     g.font = '600 10px ui-monospace, Consolas, monospace'; g.fillStyle = 'rgba(255,231,181,' + 0.45 * lit + ')';
     g.textAlign = 'left'; g.fillText('kHz  ·  MARINE BAND', 30, 14); g.textAlign = 'center';
     // pencilled labels for stations already heard
-    KEYS.forEach(function (k) {
+    keys().forEach(function (k) {
       if (!G.S.met[k]) return;
       var sx = 30 + ST[k].freq * 9;
       g.save(); g.translate(sx, 30); g.rotate(-0.06);
@@ -463,7 +513,8 @@
 
   // ---------- boot ----------
   var f = getFound();
-  $('found').textContent = f.length ? 'Endings found so far: ' + f.length + ' of 6' : 'Captions are always on.';
+  $('found').textContent = f.length ? 'Endings found so far: the storm ' + f.length + ' of 6, the log ' + getFound('marrow.logs').length + ' of 5' : 'Captions are always on.';
+  try { if (/[?&]act=1\b/.test(location.search)) G.oneAct = true; } catch (e) {}
   hud();
   requestAnimationFrame(frame);
 })();

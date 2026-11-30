@@ -67,6 +67,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 #end { overflow-y: auto; }
 #end .card { max-width: 780px; }
 #end #loglines, #end .eyebrow { max-width: 640px; margin-left: auto; margin-right: auto; }
+h3 { font: 600 13px ui-monospace, Consolas, monospace; letter-spacing: .3em; color: var(--amber); text-align: center; margin: 0 0 6px; opacity: 0; transition: opacity 2s 1s; min-height: 16px; }
+h3.show { opacity: 1; }
+.maphead { grid-column: 1 / -1; font: 600 10px ui-monospace, Consolas, monospace; letter-spacing: .26em; color: var(--amber-dim); text-align: left; margin-top: 4px; }
 #endmap { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0 16px; }
 #endmap[hidden] { display: none; }
 .ending { border: 1px solid #26333b; background: rgba(11,17,21,.85); padding: 8px 10px; text-align: left; opacity: .62; }
@@ -80,7 +83,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .overlay.fade { opacity: 0; pointer-events: none; }
 /* the morning log sits under the dawn scene; the radio console is switched off behind it */
 #end { --sceneh: 44vh; padding-top: calc(var(--sceneh) + 6px); background: linear-gradient(rgba(2,4,5,0) 0, rgba(2,4,5,0) calc(var(--sceneh) - 26px), #020405 calc(var(--sceneh) + 2px)); }
-#end .card { margin: 0 auto auto; }
+#end .card { margin: 0 auto auto; background: rgba(2,4,5,.9); padding: 12px 22px 8px; box-shadow: 0 0 40px 30px rgba(2,4,5,.9); }
 #app.ended #console, #app.ended #mute, #app.ended #toast { visibility: hidden; }
 .card { max-width: 620px; text-align: center; margin: auto; }
 .eyebrow { font: 600 11px ui-monospace, Consolas, monospace; letter-spacing: .3em; color: var(--amber-dim); margin: 0 0 10px; }
