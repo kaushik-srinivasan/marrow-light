@@ -145,7 +145,7 @@
     Sound.powerUp(); Sound.ambience(0.3); Sound.weather(0); Sound.generator(-1); Sound.theme(true, F.key === 'all' || F.key === 'breathing');
     var found = getFound(); if (found.indexOf(F.key) < 0) { found.push(F.key); try { localStorage.setItem('marrow.endings', JSON.stringify(found)); } catch (e) {} }
     $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = '';
-    $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false;
+    $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false; $('endmap').hidden = true;
     $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0).';
     $('end').hidden = false; $('end').classList.remove('fade');
     G.epi = { lines: F.lines.slice(), i: -1, el: null, text: '', t0: 0, dur: 1, done: false, F: F, found: found, waitUntil: G.t + 2.2 };
@@ -168,7 +168,28 @@
     E.lines.forEach(function (id) { var p = document.createElement('p'); p.textContent = Story.E[id]; $('loglines').appendChild(p); });
     $('endtitle').className = 'show';
     $('endcount').textContent = 'Endings found: ' + E.found.length + ' of 6' + (E.F.nell === 'unheard' || E.F.nell === 'drift' ? '  ·  There was a fourth signal on the dial.' : '');
+    endingsMap(E.found, E.F.key);
     $('endbtns').hidden = false; $('skipend').hidden = true;
+  }
+  /* The six ways the night can end. Found ones show their name; the rest show a hint. */
+  var ENDINGS = [
+    ['all', 'Nobody lost. Not even the one nobody asked you about.'],
+    ['breathing', 'Everyone alive, though not tidily.'],
+    ['fourth', 'Two ships home, and a voice you never heard.'],
+    ['promise', 'You found her. Then the lamp moved.'],
+    ['reef', 'A captain who was never given a reason.'],
+    ['wren', 'The sea takes its share.']
+  ];
+  function endingsMap(found, current) {
+    var m = $('endmap'); m.innerHTML = '';
+    ENDINGS.forEach(function (e) {
+      var got = found.indexOf(e[0]) >= 0, d = document.createElement('div');
+      d.className = 'ending' + (got ? ' got' : '') + (e[0] === current ? ' now' : '');
+      var t = document.createElement('b'); t.textContent = got ? Story.TITLES[e[0]] : '? ? ?';
+      var h = document.createElement('span'); h.textContent = e[1];
+      d.appendChild(t); d.appendChild(h); m.appendChild(d);
+    });
+    m.hidden = false;
   }
   function getFound() { try { return JSON.parse(localStorage.getItem('marrow.endings') || '[]'); } catch (e) { return []; } }
 
@@ -375,7 +396,7 @@
 
   // ---------- boot ----------
   var f = getFound();
-  $('found').textContent = f.length ? 'Endings found so far: ' + f.length + ' of 6' : '';
+  $('found').textContent = f.length ? 'Endings found so far: ' + f.length + ' of 6' : 'Captions are always on.';
   hud();
   requestAnimationFrame(frame);
 })();
