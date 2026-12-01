@@ -6,6 +6,8 @@
   var TIDE_TICK = 5;     // South Gap is passable while tick <= TIDE_TICK
   var ADA_PATIENCE = 3;  // unanswered, Wren's Luck turns north on her own at this tick
   var HAL_PATIENCE = 4;  // unanswered, Halcyon starts in on her own at this tick
+  var NELL_FROM = 3;     // the ebb races through the Gap from this tick until the tide is out: Nell's skiff needs the lamp south for all of it
+  var MOB_TICK = 3;      // a ferry still lying off in this sea at this tick loses someone over the rail
 
   var STATIONS = {
     nell: { freq: 11, width: 1.8, label: 'NELL', who: 'UNKNOWN SIGNAL', khz: 2044 },
@@ -25,8 +27,8 @@
       met: { tob: false, ada: false, hal: false, nell: false, life: false },
       used: {},
       ada: { route: null, done: null, rescue: false },
-      hal: { mode: 'waiting', trust: 0, done: null, arrive: 99, shortUntil: 99, escort: false, holdUntil: 99 },
-      nell: { found: false, done: null, lampPromise: false },
+      hal: { mode: 'waiting', trust: 0, done: null, arrive: 99, shortUntil: 99, escort: false, holdUntil: 99, mob: false },
+      nell: { found: false, done: null, lampPromise: false, wrecked: false, safe: false },
       knows: { nell: false },
       tideAnnounced: false,
       events: []
@@ -75,6 +77,7 @@
 
   function tobMenu(S) {
     var c = [];
+    if (!S.used.t_how && S.tick === 0) c.push({ t: 'What do I need to know?', free: true, fx: function (S) { S.used.t_how = 1; go(S, 'tob', 't_how'); } });       // the rest of his briefing: costs nothing, and can be skipped
     if (!S.used.t_appr) c.push({ t: 'Which approach is safer?', fx: function (S) { S.used.t_appr = 1; go(S, 'tob', 't_appr'); } });
     if (!S.used.t_vale) c.push({ t: 'How do I talk to the ferry captain?', fx: function (S) { S.used.t_vale = 1; go(S, 'tob', 't_vale'); } });
     if (!S.used.t_else && !S.nell.found) c.push({ t: 'Is anyone else out tonight?', fx: function (S) { S.used.t_else = 1; S.knows.nell = true; go(S, 'tob', 't_else'); } });
@@ -88,7 +91,8 @@
   // choices(S): replies (each costs one transmission).
   var N = {
     // TOBIAS
-    t_intro: { st: 'tob', text: "Marrow Light, this is the shore station. Tobias. You're the relief keeper? Good. Listen. My leg is broken and that generator is dying, so tonight it's you. There are boats out in this. Turn the dial until you find them. The lamp only holds one approach at a time, north or south. And every time you key that microphone, the generator gets weaker. Spend your words like matches.", auto: 't_menu' },
+    t_intro: { st: 'tob', text: "Marrow Light, this is the shore station. Tobias. You're the relief keeper? Good. Listen. My leg is broken and that generator is dying, so tonight it's you.", auto: 't_menu' },
+    t_how: { st: 'tob', text: "There are boats out in this. Turn the dial until you find them. The lamp only holds one approach at a time, north or south. And every time you key that microphone, the generator gets weaker. Spend your words like matches.", auto: 't_menu' },
     t_menu: { st: 'tob', text: null, choices: tobMenu },
     t_appr: { st: 'tob', text: "North Channel is deep and wide, but it's the long way round. South Gap is quick, and it's all teeth. Nothing bigger than a trawler, and nothing at all once the tide drops. Whichever way you send them, keep the lamp there until they're through.", auto: 't_menu' },
     t_vale: { st: 'tob', text: "Idris Vale? Proud as a cathedral. Don't order him, and don't beg him. Give him numbers. That man would sail into hell for a good number.", auto: 't_menu' },
@@ -173,7 +177,8 @@
         if (S.nell.done || S.nell.lampPromise || S.ada.rescue) return [];
         return [{ t: "I'm putting the lamp on the rocks beside you. Fend off with the oar you have left.", fx: function (S) { S.lamp = 'south'; S.nell.lampPromise = true; go(S, 'nell', 'n_lamp'); } }];
       } },
-    n_lamp: { st: 'nell', text: "I can see them! I can see all of them. Okay. Okay. I can do this. Don't move it. Promise?" }
+    n_lamp: { st: 'nell', text: "I can see them! I can see all of them. Okay. Okay. I can do this. Don't move it. Promise?" },
+    n_gone: { st: 'nell', text: null }       // her set is under water, or she is ashore: nothing more on this channel tonight
   };
 
   // ---- epilogue ----------------------------------------------------------
@@ -190,15 +195,16 @@
     e_nell_marker: "And Nell. They took her off the south marker at first light, blue with cold. She's alive. She asked me why the lamp went away. I had no answer for her.",
     e_nell_drift: "One more thing. A skiff nobody knew was out there came ashore on the south beach, lit home by a lamp that wasn't meant for it. My granddaughter was in it. She says she called, and called.",
     e_nell_unheard: "One more thing. They took my granddaughter off the south marker at first light. Alive. Barely. She was out there all night with a radio. There was a fourth signal, Keeper. You never found it.",
-    e_t_all: "All hands home. I've kept this light forty years and written that maybe twice. Stay on, Keeper. The job's yours.",
-    e_t_breathing: "Not tidy. But everyone's breathing, and on this coast that counts as a good night.",
+    e_hal_mob: "She did not wait for nothing. A passenger went over her rail while she lay off in that sea, waiting on your lamp. Mr Okafor, sixty. The lifeboat is still looking.",
+    e_t_one: "All hands home but one. A man went over the Halcyon's rail while she waited on your word. Waiting isn't free, Keeper. Nothing out here is.",
+    e_t_count: "Everyone you spoke to is breathing. The one who went over the rail never had a radio. Count him too.",
     e_t_wren: "Some nights the sea takes its share. That doesn't make it your fault. It doesn't make it not.",
     e_t_promise: "A promise on the radio is still a promise. Remember that, next storm.",
     e_t_reef: "A ship on the reef and nobody drowned. I've seen worse nights. Not many.",
     e_t_fourth: "Next time, turn the dial all the way. Both ends. There's always somebody quieter than the ones shouting."
   };
   var TITLES = {
-    all: 'ALL HANDS HOME', breathing: 'EVERYONE BREATHING', wren: "WREN'S LUCK",
+    all: 'ALL HANDS BUT ONE', breathing: 'EVERYONE BREATHING', wren: "WREN'S LUCK",
     promise: 'A PROMISE ON THE RADIO', reef: 'THE NORTH REEF', fourth: 'THE FOURTH SIGNAL'
   };
 
@@ -263,13 +269,16 @@
     if (!c || S.over) return false;
     if (!c.free) S.tick += 1;
     c.fx(S);
-    if (S.act === 2) { if (!c.free) afterTick2(S); } else afterTick(S);
+    if (S.act === 2) { if (!c.free) afterTick2(S); } else if (!c.free) afterTick(S);
     return true;
   }
 
   function halArrive(S) {
     if (S.lamp === 'north') { S.hal.done = 'home'; ev(S, "Halcyon's lights swing into the North Channel. She is in.", 'good'); }
-    else { S.hal.done = 'aground'; ev(S, "A ship's horn, long and wrong, from the north reef.", 'bad'); }
+    else {
+      S.hal.done = 'aground'; ev(S, "A ship's horn, long and wrong, from the north reef.", 'bad');
+      if (S.hal.mob) { S.hal.mob = false; ev(S, "Halcyon's boats are in the water. One of them has the man who went over.", 'log'); }
+    }
   }
 
   function afterTick(S) {
@@ -287,6 +296,22 @@
       } else if ((h.mode === 'blind' || h.mode === 'approach') && S.tick >= h.arrive) {
         halArrive(S);
       }
+    }
+    // Waiting is not free. A ferry still lying off in this sea loses someone over the rail.
+    if (!h.mob && S.tick >= MOB_TICK && h.done !== 'home' && h.done !== 'aground') {
+      h.mob = true; ev(S, 'A red flare from the Halcyon. Somebody has gone over her rail.', 'bad');
+    } else if (S.tick === MOB_TICK - 1 && !h.done) ev(S, 'Halcyon is rolling her rails under out there. Nobody stands on that deck for long.', 'warn');
+    // Nell's skiff is in the Gap whether you have found her or not. While the ebb races, she needs the lamp.
+    var nl = S.nell;
+    if (!nl.done && !nl.wrecked && !nl.safe && !S.ada.rescue) {
+      if (S.tick >= NELL_FROM && S.tick <= TIDE_TICK && S.lamp !== 'south') {
+        nl.wrecked = true; go(S, 'nell', 'n_gone');
+        if (nl.found) { nl.done = 'marker'; ev(S, "Nell's signal breaks up. Then a small torch, high on the south marker. The skiff is gone.", 'bad'); }
+        else ev(S, 'Wood splintering, somewhere in the dark of the South Gap. Then nothing.', 'warn');
+      } else if (S.tick >= TIDE_TICK) {
+        nl.safe = true; nl.done = nl.found ? 'beach' : 'drift'; go(S, 'nell', 'n_gone');
+        ev(S, nl.found ? "Nell's skiff grounds on the south beach under your lamp. She is out of it and running." : 'A skiff, of all things, comes ashore on the south beach under your lamp.', 'good');
+      } else if (S.tick === NELL_FROM - 1) ev(S, 'The ebb is starting to race through the South Gap. Anything small in there will need a light on the rocks until the tide is out.', 'warn');
     }
     if (!S.ada.route && !S.ada.done && S.tick >= ADA_PATIENCE) {
       S.ada.route = 'north'; go(S, 'ada', 'a_gone_north');
@@ -312,7 +337,8 @@
       else h = (S.lamp === 'north') ? 'home' : 'aground';
     }
     if (!n) {
-      if (S.nell.found) n = (S.lamp === 'south') ? 'beach' : 'marker';
+      if (S.nell.wrecked) n = S.nell.found ? 'marker' : 'unheard';
+      else if (S.nell.found) n = (S.lamp === 'south') ? 'beach' : 'marker';
       else n = (S.lamp === 'south') ? 'drift' : 'unheard';
     }
     var adaGood = a !== 'lost', halGood = h !== 'aground';
@@ -325,11 +351,11 @@
     else if (a === 'home' && h === 'home' && n === 'ada') key = 'all';
     else key = 'breathing';
     void adaGood;
-    S.final = {
-      ada: a, hal: h, nell: n, key: key, title: TITLES[key], lamp: S.lamp,
-      lines: ['e_open', 'e_ada_' + a, 'e_hal_' + h, 'e_nell_' + n,
-        { all: 'e_t_all', breathing: 'e_t_breathing', wren: 'e_t_wren', promise: 'e_t_promise', reef: 'e_t_reef', fourth: 'e_t_fourth' }[key]]
-    };
+    var mob = !!S.hal.mob && h !== 'aground';
+    var lines = ['e_open', 'e_ada_' + a, 'e_hal_' + h];
+    if (mob) lines.push('e_hal_mob');
+    lines.push('e_nell_' + n, { all: 'e_t_one', breathing: 'e_t_count', wren: 'e_t_wren', promise: 'e_t_promise', reef: 'e_t_reef', fourth: 'e_t_fourth' }[key]);
+    S.final = { ada: a, hal: h, nell: n, mob: mob, key: key, title: TITLES[key], lamp: S.lamp, lines: lines };
     return S.final;
   }
 
@@ -359,22 +385,22 @@
   function startAct2(S) {
     var F = S.final || finalize(S);
     var A = S.a2 = {
-      F: F, cases: {}, target: null, datum: 'none', commit: null, quality: null, life: null,
+      F: F, cases: {}, target: null, datum: 'none', commit: null, quality: null, life: null, lampEnd: null,
       purser: false, truth: false, nellPromise: false, adaSearch: false, petrel: null,
       nellAshore: F.nell === 'ada' || F.nell === 'beach' || F.nell === 'drift',
       valeAsk: F.hal !== 'dawn', adaAsk: F.ada === 'home' && S.ada.route === 'south',
       logVale: null, logAda: null, logDone: false
     };
     if (F.ada === 'lost') A.cases.raft = true;
-    if (F.hal === 'aground') A.cases.reef = true; else A.cases.mob = true;
+    if (F.hal === 'aground') A.cases.reef = true; else if (F.mob) A.cases.mob = true;
     if (F.nell === 'marker' || F.nell === 'unheard') A.cases.marker = true;
     var n = 0, k; for (k in A.cases) n++;
-    if (n < 2) A.cases.petrel = true;           // nobody gets an easy second half
+    if (n < 2 || (!A.cases.raft && !A.cases.reef)) A.cases.petrel = true;           // nobody gets an easy second half: one lamp, one lifeboat, more people than both
     S.act = 2; S.over = false; S.tick = 0; S.events = []; S.used = {}; S.idle = {};
     ['tob', 'ada', 'hal', 'nell', 'life'].forEach(function (st) { S.heard[st] = false; S.delay[st] = 0; S.readyTick[st] = 0; });
     S.at.tob = 'b_open'; S.at.life = 'm_call';
     S.at.ada = F.ada === 'home' ? 'a2_afloat' : F.ada === 'lost' ? 'a2_raft' : 'x_silent';
-    S.at.hal = F.hal === 'aground' ? 'v2_call' : 'v2_mob';
+    S.at.hal = F.hal === 'aground' ? 'v2_call' : A.cases.mob ? 'v2_mob' : 'x_silent';
     S.at.nell = A.cases.marker ? 'n3_call' : A.cases.petrel ? 'y_call' : 'x_silent';
     S.met.life = false;
     return A;
@@ -408,7 +434,7 @@
   }
   function lifeArrive(S) {
     var A = S.a2, ok = A.quality === 'good' && S.lamp === SIDE[A.target];
-    A.life = ok ? 'found' : 'empty';
+    A.life = ok ? 'found' : 'empty'; A.lampEnd = S.lamp;       // everything that steers by the flash steered by this one
     go(S, 'life', ok ? (A.target === 'marker' ? 'm_found_nell' : 'm_found') : 'm_notfound');
     go(S, 'tob', 't2_log');
     ev(S, ok ? 'A green flare to the ' + SIDE[A.target] + '. The lifeboat has someone.' : 'The lifeboat is showing a white light. She has found nothing.', ok ? 'good' : 'bad');
@@ -418,7 +444,7 @@
     if (A.life) return;
     if (A.commit != null) { if (S.tick >= A.commit + 2 || S.tick >= MAX2) lifeArrive(S); }
     else if (S.tick >= BAR_TICK) {
-      A.life = 'never'; go(S, 'life', 'm_bar'); go(S, 'tob', 't2_log');
+      A.life = 'never'; A.lampEnd = S.lamp; go(S, 'life', 'm_bar'); go(S, 'tob', 't2_log');
       ev(S, 'The harbour bar has closed. The lifeboat cannot launch tonight.', 'bad');
     } else if (S.tick === BAR_TICK - 1) ev(S, 'The harbour bar is closing. The lifeboat must be sent on the next transmission, or not at all.', 'warn');
   }
@@ -488,7 +514,7 @@
       onDeliver: function (S) { S.a2.purser = true; },
       choices: function (S) { return S.a2.truth ? [] : [{ t: 'Captain. Tell me about the forward hold.', fx: function (S) { S.a2.truth = true; go(S, 'hal', 'v2_truth'); } }]; } },
     v2_truth: { st: 'hal', tele: true, text: '...TWO MEN. THEY VOLUNTEERED. THE DOOR HOLDS AS LONG AS THEY PUMP. IF THE LIFEBOAT COMES HERE FIRST, THEY WALK OUT. IF SHE GOES ELSEWHERE, THEY PUMP UNTIL DAWN AND I STAND AT THAT DOOR AND COUNT. THAT IS THE WHOLE TRUTH. DO WITH IT WHAT A KEEPER DOES.' },
-    v2_mob: { st: 'hal', tele: true, text: 'HALCYON TO MARROW LIGHT. PASSENGER OVERBOARD. MR OKAFOR, SIXTY, WENT OVER THE PORT RAIL WHEN SHE ROLLED, ELEVEN MINUTES AGO, HALF A MILE NORTH OF YOUR TOWER. THERE IS A LIT LIFEBUOY IN THE WATER. I DO NOT HAVE HIM.',
+    v2_mob: { st: 'hal', tele: true, text: 'HALCYON TO MARROW LIGHT. PASSENGER OVERBOARD. MR OKAFOR, SIXTY, WENT OVER THE PORT RAIL WHILE WE LAY OFF WAITING ON YOUR LAMP, HALF A MILE NORTH OF YOUR TOWER. THERE IS A LIT LIFEBUOY IN THE WATER. I DO NOT HAVE HIM.',
       choices: function (S) { return S.used.v2_set ? [] : [{ t: 'Which way is the water setting, Captain?', fx: function (S) { S.used.v2_set = 1; go(S, 'hal', 'v2_set'); } }]; } },
     v2_set: { st: 'hal', tele: true, text: 'SOUTH. PROBABLY. I CROSS THIS WATER, KEEPER. I DO NOT STUDY IT. ASK SOMEONE WHO HAS BEEN IN IT.' },
 
@@ -539,7 +565,7 @@
   var LOGS = { true: 'THE TRUE LOG', kind: 'THE KIND LOG', keeper: "THE KEEPER'S LOG", onerun: 'ONE RUN', hallam: 'HALLAM AND DEE' };
 
   function finalize2(S) {
-    var A = S.a2, F = A.F, found = A.life === 'found', T = A.target;
+    var A = S.a2, F = A.F, found = A.life === 'found', T = A.target, lampEnd = A.lampEnd || S.lamp;
     var lines = ['e_open'];
     // the trawler
     if (A.cases.raft) lines.push(found && T === 'raft' ? 'e2_raft_saved' : 'e2_raft_lost'); else lines.push('e_ada_' + F.ada);
@@ -552,9 +578,9 @@
     // Nell
     if (A.cases.marker && found && T === 'marker') lines.push('e2_nell_life'); else lines.push('e_nell_' + F.nell);
     // the stranger
-    var saved = 0;
-    if (A.cases.mob) { var mob = (found && T === 'mob') ? 'life' : A.adaSearch ? 'ada' : 'lost'; lines.push('e2_mob_' + mob); if (mob !== 'lost') saved++; }
-    if (A.cases.petrel) { var pet = (found && T === 'petrel') || (A.petrel === 'warned' && S.lamp === 'north'); lines.push(pet ? 'e2_petrel_safe' : 'e2_petrel_reef'); if (pet) saved++; }
+    var saved = 0, mobOut = null, petOut = null;
+    if (A.cases.mob) { var mob = (found && T === 'mob') ? 'life' : (A.adaSearch && lampEnd === 'south') ? 'ada' : 'lost'; lines.push('e2_mob_' + mob); mobOut = mob; if (mob !== 'lost') saved++; }
+    if (A.cases.petrel) { var pet = (found && T === 'petrel') || (A.petrel === 'warned' && lampEnd === 'north'); lines.push(pet ? 'e2_petrel_safe' : 'e2_petrel_reef'); petOut = pet ? 'safe' : 'reef'; if (pet) saved++; }
     var key;
     if (found && T === 'reef' && A.truth) key = 'hallam';
     else if (!found && !saved) key = 'onerun';
@@ -566,7 +592,7 @@
     }
     lines.push('e2_t_' + key);
     S.over = true;
-    S.final2 = { ada: F.ada, hal: F.hal, nell: F.nell, key: F.key, title: F.title, lamp: S.lamp, log: key, logTitle: LOGS[key], lines: lines, found: found, target: T };
+    S.final2 = { ada: F.ada, hal: F.hal, nell: F.nell, mob: mobOut, petrel: petOut, key: F.key, title: F.title, lamp: S.lamp, log: key, logTitle: LOGS[key], lines: lines, found: found, target: T };
     return S.final2;
   }
 
@@ -600,7 +626,7 @@
 
   var Story = {
     MAX_TX: MAX_TX, TIDE_TICK: TIDE_TICK, STATIONS: STATIONS, N: N, E: E, TITLES: TITLES,
-    MAX2: MAX2, BAR_TICK: BAR_TICK, WHO: WHO, LOGS: LOGS, SIDE: SIDE, startAct2: startAct2, finalize2: finalize2, tone: tone, REACT: REACT,
+    MAX2: MAX2, BAR_TICK: BAR_TICK, NELL_FROM: NELL_FROM, MOB_TICK: MOB_TICK, WHO: WHO, LOGS: LOGS, SIDE: SIDE, startAct2: startAct2, finalize2: finalize2, tone: tone, REACT: REACT,
     create: create, pending: pending, deliver: deliver, markHeard: markHeard,
     choices: choices, choose: choose, wait: wait, finalize: finalize, canStandDown: canStandDown,
     tideOpen: tideOpen, allLines: allLines

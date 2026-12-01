@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Marrow Light - a radio story</title>
-<meta name="description" content="One storm. One lamp. A radio full of people who need you. A five-minute interactive radio drama played on a dial.">
+<title>Marrow Light - a radio story (voices: elevenlabs.io)</title>
+<meta name="description" content="One storm. One lamp. A radio full of people who need you. An interactive radio drama played on a dial. Character voices generated with ElevenLabs (elevenlabs.io).">
 <meta property="og:title" content="Marrow Light">
 <meta property="og:description" content="One storm. One lamp. A radio full of people who need you.">
 <meta property="og:image" content="thumbnail.png">
@@ -16,6 +16,7 @@
     <canvas id="scene" width="960" height="400" aria-label="The sea, seen from the lantern room"></canvas>
     <div id="toast" aria-live="polite"></div>
     <button id="mute" title="Mute (M)">SOUND ON</button>
+    <button id="capsize" title="Caption size">CAPTIONS A</button>
   </section>
 
   <section id="console">
@@ -28,8 +29,16 @@
       </div>
     </div>
 
+    <div id="coach" hidden aria-live="polite"></div>
     <div id="band">
       <canvas id="dial" width="960" height="84" aria-label="Radio dial. Drag, or use the arrow keys."></canvas>
+    </div>
+    <div id="tune">
+      <button id="seekL" aria-label="Seek down the band to the next strong signal">&#9664;&#9664; SEEK</button>
+      <button id="nudgeL" aria-label="Fine-tune down">&#9664;</button>
+      <span>slide the dial &middot; SEEK jumps to the next strong signal</span>
+      <button id="nudgeR" aria-label="Fine-tune up">&#9654;</button>
+      <button id="seekR" aria-label="Seek up the band to the next strong signal">SEEK &#9654;&#9654;</button>
     </div>
 
     <div id="rx">
@@ -45,7 +54,7 @@
       <button id="wait" title="Burns one unit of generator fuel">Say nothing. Let the night move on. <b>&minus;1</b></button>
       <button id="talk" hidden title="Optional. Uses your browser's speech recognition; the buttons always work.">Hold to answer aloud <b>V</b></button>
       <button id="standdown" hidden>Both ships are accounted for. End the watch.</button>
-      <span id="keys">drag the dial or &larr; &rarr; (Shift = fine) &middot; 1-3 reply &middot; L lamp &middot; Space skip</span>
+      <span id="keys">drag the dial or &larr; &rarr; (Shift = fine) &middot; [ ] seek &middot; 1-3 reply &middot; L lamp &middot; Space skip</span>
     </div>
   </section>
 
@@ -58,13 +67,14 @@
         <li><b>Turn the dial</b> to find voices in the static.</li>
         <li><b>Answer them.</b> Every transmission burns the generator.</li>
         <li><b>Point the lamp</b> north or south. It cannot be in two places.</li>
+        <li><b>Nobody gets everything.</b> Waiting costs. So does choosing.</li>
         <li><b>Fine-tune.</b> A voice clears as the needle settles on it.</li>
       </ul>
       <div><button id="begin">BEGIN THE WATCH</button></div>
       <label class="opt"><input type="checkbox" id="reduce"> Reduce lightning flashes</label>
       <p class="fine">Headphones recommended &middot; two parts, about twelve minutes &middot; six endings to the storm, five to the log &middot; captions always on<br>Optional in Chrome: hold V and answer the radio out loud. How you say it is heard too: calm, urgent, or not quite true (your browser's speech recognition; nothing is stored by the game)<br><span id="found"></span></p>
       <p class="fine warn">Contains flashing light (lightning) and people in peril at sea.</p>
-      <p class="fine">Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a> (elevenlabs.io).<br>Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0).<br>Portraits and scene paintings: AI-generated with Google Gemini (AI Studio).</p>
+      <p class="fine">Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a> (elevenlabs.io).<br>Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Teleprinter read-back voice: Kokoro (open-source, Apache-2.0).<br>Portraits and scene paintings: AI-generated with Google Gemini (AI Studio).</p>
     </div>
   </section>
 
@@ -80,7 +90,7 @@
         <button id="again">KEEP THE WATCH AGAIN</button>
       </div>
       <button id="skipend" class="ghost">skip</button>
-      <p class="fine credits" id="credits">Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0).</p>
+      <p class="fine credits" id="credits">Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Music: an adaptive score synthesised in the browser, with no recordings. Teleprinter read-back voice: Kokoro, an open-source text-to-speech model (Apache-2.0). Character portraits and scene paintings generated with Google Gemini image generation (AI Studio).</p>
     </div>
   </section>
 </main>

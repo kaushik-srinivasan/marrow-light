@@ -79,7 +79,7 @@ function makeGame(twoActs) {
 }
 const assert = (c, m) => { if (!c) throw new Error('ASSERT ' + m); };
 const runs = {
-  'perfect: everyone home'(g) {
+  'the old perfect run: all hands, but a man went over the rail while the ferry waited'(g) {
     g.tune('tob'); g.hear(); assert(g.G.S.at.tob === 't_menu', 'intro heard');
     g.tune('nell'); g.hear(); assert(g.G.S.nell.found, 'nell found');
     g.$('lampS').click(); assert(g.G.S.lamp === 'south', 'lamp south');
@@ -89,8 +89,36 @@ const runs = {
     g.key('l'); assert(g.G.S.lamp === 'north', 'L key flips lamp');
     g.say('hal', 'Come in'); g.$('wait').click(); g.step(1); g.$('wait').click(); g.step(1);
     assert(!g.$('standdown').hidden, 'stand down offered'); g.$('standdown').click();
-    assert(g.finish() === 'ALL HANDS HOME', 'title ' + g.$('endtitle').textContent);
-    assert(g.$('loglines').children.length === 5 && !g.$('endbtns').hidden, 'epilogue complete');
+    assert(g.G.S.hal.mob === true && g.G.bf.over === 1, 'holding the ferry offshore put a man in the water, and it was shown');
+    assert(g.G.bf.nell === 1, 'the lamp finding Nell was shown');
+    assert(g.finish() === 'ALL HANDS BUT ONE', 'title ' + g.$('endtitle').textContent);
+    assert(g.G.S.final.mob === true && g.G.S.final.lines.indexOf('e_hal_mob') === 3, 'the log says who paid: ' + g.G.S.final.lines.join(','));
+    assert(g.$('loglines').children.length === 6 && !g.$('endbtns').hidden, 'epilogue complete');
+  },
+  'ferry straight in: nobody goes overboard, and the Gap goes dark on the skiff'(g) {
+    g.tune('tob'); g.hear(); g.tune('nell'); g.hear(); assert(g.G.S.nell.found, 'nell found');
+    g.say('hal', 'Come in'); assert(g.G.S.tick === 1 && g.G.S.hal.mode === 'approach', 'ferry called in on the first transmission');
+    g.say('ada', 'South Gap'); assert(g.$('tide').textContent.indexOf('EBB RACING') >= 0, 'the gauge warns that the ebb is racing: ' + g.$('tide').textContent);
+    g.tune('tob'); g.$('wait').click(); g.step(1);       // stay off Ada's channel: she must not reach the mouth while the lamp is north
+    assert(g.G.S.tick === 3 && g.G.S.hal.done === 'home' && g.G.S.hal.mob === false, 'ferry in by the third, nobody over the rail');
+    assert(g.G.S.nell.wrecked && g.G.S.nell.done === 'marker' && g.G.S.at.nell === 'n_gone', 'the skiff was lost while the lamp was north: ' + JSON.stringify(g.G.S.nell));
+    g.step(1); assert(g.G.bf.wreck === 1 && !g.G.bf.over, 'the wreck was shown, and no man-overboard');
+    g.tune('nell'); g.step(2); assert(!g.$('choices').children.length, 'nothing more on her channel');
+    g.lamp('south'); g.say('ada', 'holding the lamp');
+    assert(!g.$('standdown').hidden, 'stand down offered'); g.$('standdown').click();
+    assert(g.finish() === 'A PROMISE ON THE RADIO', 'title ' + g.$('endtitle').textContent);
+  },
+  'lamp held south through the ebb: Nell walks up the beach, and the ferry loses a man'(g) {
+    g.tune('tob'); g.hear(); g.tune('nell'); g.hear(); g.lamp('south');
+    g.say('hal', 'hold offshore'); g.say('hal', 'Three crew'); g.say('ada', 'South Gap');
+    assert(g.G.S.tick === 3 && g.G.S.hal.mob === true && !g.G.S.nell.done, 'man overboard at the third; Nell still needs the lamp');
+    g.$('wait').click(); g.step(1); g.say('ada', 'holding the lamp');
+    assert(g.G.S.tick === 5 && g.G.S.ada.done === 'home', 'trawler through on the fifth: ' + g.G.S.tick);
+    assert(g.G.S.nell.safe && g.G.S.nell.done === 'beach', 'she is ashore once the tide is out: ' + JSON.stringify(g.G.S.nell));
+    g.lamp('north'); g.say('hal', 'Come in'); g.$('wait').click(); g.step(1); g.$('wait').click(); g.step(1);
+    assert(g.G.S.hal.done === 'home', 'ferry in afterwards: ' + g.G.S.hal.done); g.$('standdown').click();
+    assert(g.finish() === 'EVERYONE BREATHING', 'title ' + g.$('endtitle').textContent);
+    assert(g.G.S.final.lines.join(',') === 'e_open,e_ada_home,e_hal_home,e_hal_mob,e_nell_beach,e_t_count', 'log: ' + g.G.S.final.lines.join(','));
   },
   'silence: generator runs out'(g) {
     g.tune('tob'); g.hear();
@@ -134,7 +162,7 @@ runs['push-to-talk matching picks the right reply or refuses'] = function (g) {
   assert(m(['go north'], ['Take the South Gap. The lamp will be on it.', 'Go north. The Channel is safer.']) === 1, 'north');
 };
 const TWO = {
-  "two acts: all hands home, then the keeper's log"(g) {
+  "two acts: all hands but one, then the keeper's log"(g) {
     g.tune('tob'); g.hear(); g.tune('nell'); g.hear(); g.lamp('south');
     g.say('ada', 'South Gap'); g.say('hal', 'hold offshore'); g.say('hal', 'Three crew');
     g.say('ada', 'child adrift'); g.say('tob', 'Which approach'); g.tune('ada'); g.hear();
@@ -153,7 +181,9 @@ const TWO = {
     g.say('tob', 'All of it'); g.say('tob', 'I gave the order'); g.tune('tob'); g.hear();
     assert(g.G.S.a2.logDone && !g.$('standdown').hidden, 'log closed');
     g.$('standdown').click();
-    assert(g.finish() === 'ALL HANDS HOME', 'storm title ' + g.$('endtitle').textContent);
+    assert(g.G.bf.launch === 1, 'the lifeboat launch was shown');
+    assert(g.finish() === 'ALL HANDS BUT ONE', 'storm title ' + g.$('endtitle').textContent);
+    assert(g.G.S.final2.mob === 'life' && g.G.S.final2.petrel === 'reef', 'one lamp: the flashes that brought the lifeboat to him took the yacht onto the reef: ' + g.G.S.final2.mob + ' ' + g.G.S.final2.petrel);
     assert(g.$('endsub').textContent === "THE KEEPER'S LOG", 'log title ' + g.$('endsub').textContent);
     assert(g.$('loglines').children.length === 7, 'epilogue lines ' + g.$('loglines').children.length);
   },

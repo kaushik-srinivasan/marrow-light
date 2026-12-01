@@ -88,7 +88,7 @@
     musicGain = ctx.createGain(); musicGain.gain.value = 0; musicGain.connect(master);
 
     return fetch('audio/manifest.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (m) { if (m) { manifest.vo = m.vo || []; manifest.sfx = m.sfx || []; manifest.amb = m.amb || []; } preload(); useSfxOverrides(); ambientLayers(); })
+      .then(function (m) { if (m) { manifest.vo = m.vo || []; manifest.sfx = m.sfx || []; manifest.amb = m.amb || []; manifest.rd = m.rd || []; } preload(); useSfxOverrides(); ambientLayers(); })
       .catch(function () {});
   }
 
@@ -227,7 +227,17 @@
       if (opts.onStart) opts.onStart(dur);
       h.timer = setTimeout(function () { if (!h.cancelled) { current = null; if (opts.onEnd) opts.onEnd(); } }, dur * 1000);
     }
-    if (manifest.vo.indexOf(id) >= 0) {
+    if (opts.tele && manifest.rd && manifest.rd.indexOf(id) >= 0) {
+      // a teleprinter message with a read-back: the printer starts, and one steady voice reads the tape aloud
+      var done2 = false, slow2 = setTimeout(function () { if (!done2) { done2 = true; begin(null); } }, 4000);
+      load('rd/' + id).then(function (buf) {
+        if (done2) return; done2 = true; clearTimeout(slow2);
+        if (h.cancelled) return;
+        h.rate = 1; toneHigh.frequency.setTargetAtTime(320, ctx.currentTime, 0.02); toneLow.gain.setTargetAtTime(0, ctx.currentTime, 0.02); tonePeak.gain.setTargetAtTime(2, ctx.currentTime, 0.02);
+        try { var tk = teleVoice(text.slice(0, 26), true); h.extra = tk.node; } catch (e) {}
+        begin(buf);
+      }, function () { if (!done2) { done2 = true; clearTimeout(slow2); begin(null); } });
+    } else if (manifest.vo.indexOf(id) >= 0) {
       // never let a slow or stalled download hold the story: after 4 s use the stand-in voice
       var settled = false, slow = setTimeout(function () { if (!settled) { settled = true; begin(null); } }, 4000);
       load('vo/' + id).then(function (buf) { if (!settled) { settled = true; clearTimeout(slow); begin(buf); } });
@@ -238,6 +248,7 @@
     if (!current) return;
     current.cancelled = true; clearTimeout(current.timer);
     try { if (current.src) current.src.stop(); } catch (e) {}
+    try { if (current.extra) current.extra.stop(); } catch (e) {}
     current = null;
   }
   /* Jump to the end of the current line (player skipped). */
@@ -380,15 +391,90 @@
     else return;
     seq.forEach(function (n, i) { bell(NOTE[n] * oct, t + i * step, lv, len); });
   }
+  /* The bed under the whole watch: slow string-like chords, a low pulse and a high tremolo, all synthesised here.
+     It follows the night: `tension` (0..1) opens the filter, brings in the pulse and then the tremolo; the lamp's side
+     chooses the voicing (north = low and closed, south = an octave of air on top); it ducks under anyone speaking.
+     Scheduled a bar at a time from a timer, so it costs nothing per frame. */
+  var HZ = { A1: 55, C2: 65.41, D2: 73.42, E2: 82.41, F2: 87.31, G2: 98, A2: 110, B2: 123.47, C3: 130.81, D3: 146.83, E3: 164.81, F3: 174.61, G3: 196, Gs3: 207.65, A3: 220, B3: 246.94, C4: 261.63, D4: 293.66, E4: 329.63, F4: 349.23, G4: 392, Gs4: 415.3, A4: 440, B4: 493.88, C5: 523.25, E5: 659.25 };
+  var PROG = {
+    1: [['A2', 'E3', 'A3', 'C4', 'E4'], ['F2', 'C3', 'A3', 'C4', 'F4'], ['C3', 'G3', 'C4', 'E4', 'G4'], ['E2', 'B2', 'G3', 'B3', 'E4']],
+    2: [['A1', 'E2', 'A2', 'C3', 'E3'], ['D2', 'A2', 'D3', 'F3', 'A3'], ['A1', 'E2', 'A2', 'C3', 'E3'], ['E2', 'B2', 'E3', 'Gs3', 'B3']]
+  };
+  var sc = null;
+  function scoreBar() {
+    if (!sc || !ctx) return;
+    while (sc.next < ctx.currentTime + 1.2) {
+      var t0 = Math.max(sc.next, ctx.currentTime + 0.05), T = sc.tension, slow = sc.act === 2, barLen = slow ? 8.5 : 6.4 - 1.4 * T;
+      var chord = PROG[slow ? 2 : 1][sc.bar % 4], south = sc.lamp === 'south', k;
+      // pad: two detuned saws a note, slow in, slow out, overlapping the next bar
+      for (k = 0; k < chord.length; k++) {
+        var f = HZ[chord[k]] * (south && k >= 3 ? 2 : 1), lv = (k === 0 ? 0.055 : 0.034) * (0.6 + 0.6 * T);
+        for (var d = -1; d <= 1; d += 2) {
+          var o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = d * (5 + k);
+          g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(lv, t0 + barLen * 0.38); g.gain.setValueAtTime(lv, t0 + barLen * 0.8); g.gain.linearRampToValueAtTime(0.0001, t0 + barLen * 1.3);
+          o.connect(g); g.connect(sc.padF); o.start(t0); o.stop(t0 + barLen * 1.3 + 0.1);
+        }
+      }
+      // pulse: a low drum, four to the bar, eight when it is bad
+      if (T > 0.28) {
+        var beatsN = T > 0.72 ? 8 : 4, pl = Math.min(0.5, (T - 0.2) * 0.62);
+        for (k = 0; k < beatsN; k++) {
+          var tb = t0 + k * barLen / beatsN, po = ctx.createOscillator(), pg = ctx.createGain();
+          po.type = 'sine'; po.frequency.setValueAtTime(92, tb); po.frequency.exponentialRampToValueAtTime(HZ[chord[0]] > 80 ? HZ[chord[0]] / 2 : HZ[chord[0]], tb + 0.16);
+          pg.gain.setValueAtTime(0.0001, tb); pg.gain.exponentialRampToValueAtTime(pl * (k % 2 ? 0.55 : 1), tb + 0.015); pg.gain.exponentialRampToValueAtTime(0.0001, tb + 0.5);
+          po.connect(pg); pg.connect(sc.bus); po.start(tb); po.stop(tb + 0.55);
+        }
+      }
+      // tremolo: the top of the chord, shivering, once the night has turned
+      if (T > 0.5 && !slow) {
+        for (k = 3; k < 5; k++) {
+          var to = ctx.createOscillator(), tg = ctx.createGain(), lfo = ctx.createOscillator(), lg = ctx.createGain(), tl = 0.020 * (T - 0.4) / 0.6;
+          to.type = 'triangle'; to.frequency.value = HZ[chord[k]] * 2; lfo.frequency.value = 9.5 + k; lg.gain.value = tl * 0.9;
+          tg.gain.setValueAtTime(0.0001, t0); tg.gain.linearRampToValueAtTime(tl, t0 + barLen * 0.5); tg.gain.linearRampToValueAtTime(0.0001, t0 + barLen * 1.05);
+          lfo.connect(lg); lg.connect(tg.gain); to.connect(tg); tg.connect(sc.bus); tg.connect(echoBus());
+          to.start(t0); lfo.start(t0); to.stop(t0 + barLen * 1.05 + 0.1); lfo.stop(t0 + barLen * 1.05 + 0.1);
+        }
+      }
+      // the lamp's motif, once a phrase, when nobody is talking over it
+      if (sc.bar % 4 === 0 && !sc.speaking && sc.bar > 0) {
+        var seq = slow ? ['A3', 'C4', 'E4'] : ['A4', 'C5', 'E5'], oc = south ? 2 : 1;
+        for (k = 0; k < seq.length; k++) bell(HZ[seq[k]] * oc, t0 + 0.3 + k * 0.7, 0.03 + 0.03 * T, 2.2);
+      }
+      sc.bar++; sc.next = t0 + barLen;
+    }
+  }
+  function score(on, st) {
+    if (!ctx) return;
+    if (!on) { if (sc && sc.on) { sc.on = false; sc.bus.gain.setTargetAtTime(0, ctx.currentTime, 1.4); if (sc.timer) { clearInterval(sc.timer); sc.timer = null; } } return; }
+    if (!sc) {
+      sc = { on: false, tension: 0, lamp: 'north', act: 1, speaking: false, bar: 0, next: 0, timer: null, bus: ctx.createGain(), padF: ctx.createBiquadFilter(), lvl: -1, cut: -1 };
+      sc.bus.gain.value = 0; sc.bus.connect(master); sc.padF.type = 'lowpass'; sc.padF.frequency.value = 420; sc.padF.Q.value = 0.6; sc.padF.connect(sc.bus);
+      var send = ctx.createGain(); send.gain.value = 0.25; sc.padF.connect(send); send.connect(echoBus());
+    }
+    st = st || {};
+    sc.tension = Math.max(0, Math.min(1, st.tension || 0)); sc.lamp = st.lamp || 'north'; sc.speaking = !!st.speaking;
+    if (sc.act !== (st.act || 1)) { sc.act = st.act || 1; sc.bar = 0; }
+    if (!sc.on) { sc.on = true; sc.next = ctx.currentTime + 0.4; sc.lvl = -1; if (!sc.timer) sc.timer = setInterval(scoreBar, 300); scoreBar(); }
+    var lvl = (0.5 + 0.5 * sc.tension) * (sc.speaking ? 0.42 : 1), cut = 380 + 1500 * sc.tension + (sc.lamp === 'south' ? 380 : 0) + 900 * Math.min(1, st.flash || 0);
+    if (Math.abs(lvl - sc.lvl) > 0.02) { sc.lvl = lvl; sc.bus.gain.setTargetAtTime(lvl, ctx.currentTime, sc.speaking ? 0.25 : 0.9); }
+    if (Math.abs(cut - sc.cut) > 25) { sc.cut = cut; sc.padF.frequency.setTargetAtTime(cut, ctx.currentTime, 0.5); }
+  }
+  /* Swinging the lamp: two notes, rising for the south (out to the rocks), falling for the north (home). */
+  function lampCue(side) {
+    if (!ctx) return; var t = ctx.currentTime + 0.05;
+    if (side === 'south') { bell(HZ.E4 * 2, t, 0.05, 1.6); bell(HZ.A4 * 2, t + 0.16, 0.05, 2.0); }
+    else { bell(HZ.A4, t, 0.05, 1.6); bell(HZ.E4, t + 0.16, 0.05, 2.0); }
+  }
   function setMuted(m) { muted = m; if (ctx) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.05); }
 
   root.Sound = {
     init: init, speak: speak, stop: stop, finish: finish, setTuning: setTuning, ambience: ambience,
     click: click, lever: lever, transmit: transmit, thunder: thunder, horn: horn, chime: chime,
-    powerDown: powerDown, powerUp: powerUp, theme: theme, motif: motif, setMuted: setMuted, generator: generator, weather: weather,
+    powerDown: powerDown, powerUp: powerUp, theme: theme, motif: motif, score: score, lampCue: lampCue, setMuted: setMuted, generator: generator, weather: weather,
     isMuted: function () { return muted; },
     hasVoices: function () { return manifest.vo.length > 0; },
     hasVoice: function (id) { return manifest.vo.indexOf(id) >= 0; },
+    hasRead: function (id) { return !!manifest.rd && manifest.rd.indexOf(id) >= 0; },
     clarity: function () { return clarityNow; },
     speaking: function () { return !!current; },
     /* A MediaStream of the final mix, for capturing gameplay audio. */

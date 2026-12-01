@@ -17,7 +17,7 @@
 
   var G = {
     phase: 'title', S: Story.create(), pos: ST.tob.freq, lampX: Scene.NORTH_X,
-    line: null, lockSt: null, lockT: 0, lostT: 0, readyAt: {}, shownFor: null, shownKey: '',
+    line: null, lockSt: null, lockT: 0, lostT: 0, readyAt: {}, shownFor: null, shownKey: '', bf: {}, beatQ: [], beat: null, seekTo: null, coach: null,
     flash: 0, nextFlash: 4, power: 1, dawn: 0, t: 0, last: 0, lastWord: null, endTimer: 0,
     reduce: false, toasts: [], hintT: 0, hinted: false, standing: false
   };
@@ -38,7 +38,7 @@
     if (G.S.act === 2 && st === 'nell') return G.S.a2.cases.marker ? Story.WHO.nell : G.S.a2.cases.petrel ? Story.WHO.petrel : 'THE WEAK BAND';
     return (st === 'nell' && G.S.met.nell) ? "NELL · A SKIFF, SOMEWHERE" : ST[st].who;
   }
-  function lineLabel(L) { return (L.who ? Story.WHO[L.who] : whoLabel(L.st)) + (L.tele ? '  ·  BY TELEPRINTER' : ''); }
+  function lineLabel(L) { return (L.who ? Story.WHO[L.who] : whoLabel(L.st)) + (L.tele ? (L.read ? '  ·  TELEPRINTER, READ BACK' : '  ·  BY TELEPRINTER') : ''); }
   function setSub(who, text, cls) {
     $('who').textContent = who || ' '; $('who').className = cls === 'you' ? 'you' : '';
     $('line').textContent = text || ''; $('line').className = cls === 'dim' ? 'dim' : '';
@@ -62,6 +62,53 @@
     keys().forEach(function (k) { if (G.S.delay[k] > 0) { G.readyAt[k] = G.t + G.S.delay[k]; G.S.delay[k] = 0; } });
   }
 
+  // ---------- cinematic cut-ins ----------
+  function cue(kind) { G.beatQ.push(kind); }
+  function beats() {
+    var S = G.S, f = G.bf;
+    if (G.phase === 'play' || G.phase === 'dying') {
+      if (S.act !== 2) {
+        if (!f.nell && S.nell.found && !S.nell.done && S.lamp === 'south' && Math.abs(G.lampX - Scene.SOUTH_X) < 70) { f.nell = 1; cue('nell'); }
+        if (!f.wreck && S.nell.wrecked && S.nell.found) { f.wreck = 1; cue('wreck'); }
+        if (!f.over && S.hal.mob) { f.over = 1; cue('overboard'); }
+        if (!f.reef && S.hal.done === 'aground') { f.reef = 1; cue('reef'); }
+      } else if (S.a2 && !f.launch && S.a2.commit != null) { f.launch = 1; cue('launch'); }
+    }
+    if (!G.beat && G.beatQ.length) {
+      G.beat = { kind: G.beatQ.shift(), t0: G.t };
+      Sound.motif(G.beat.kind === 'nell' || G.beat.kind === 'launch' ? 'stingGood' : 'stingGrey');
+    }
+    if (G.beat && !Scene.beat(scene, { kind: G.beat.kind, t: G.t - G.beat.t0, reduce: G.reduce })) G.beat = null;
+  }
+
+  // ---------- first watch: four things to learn, one at a time ----------
+  var COACH = [
+    ['TUNE', 'Slide the dial until the voice comes through clear.'],
+    ['SEARCH', 'Other boats are on other frequencies. Slide the dial along (or press SEEK) to find them.'],
+    ['ANSWER', 'Pick a reply. Every transmission burns one bar of the generator.'],
+    ['AIM', 'The lamp lights one approach at a time. Press NORTH or SOUTH to swing it.']
+  ];
+  function coach() {
+    var el = $('coach'); if (!el) return;
+    var c = G.coach, S = G.S;
+    if (!c || G.phase !== 'play' || S.act === 2) { if (!el.hidden) el.hidden = true; return; }
+    if (!c.done[0] && G.line && G.line.started && signal(G.line.st) > 0.93) c.done[0] = 1;
+    if (!c.done[1] && (S.met.ada || S.met.hal || S.met.nell)) c.done[1] = 1;
+    if (!c.done[2] && S.tick > 0) c.done[2] = 1;
+    if (!c.done[3] && G.lampMoved) c.done[3] = 1;
+    var i = c.done.indexOf(0), key = i + ':' + c.done.join('');
+    if (i < 0) {
+      if (!c.endAt) { c.endAt = G.t + 3.5; el.innerHTML = '<b>\u2713</b> <span>You have the watch. Nobody can tell you who to save.</span>'; el.className = 'ok'; try { localStorage.setItem('marrow.coach', '1'); } catch (e) {} }
+      if (G.t > c.endAt) { G.coach = null; el.hidden = true; }
+      return;
+    }
+    if (c.key !== key) {
+      c.key = key; el.hidden = false; el.className = '';
+      var n = c.done.reduce(function (a, b) { return a + b; }, 0);
+      el.innerHTML = '<b>' + (n + 1) + ' / 4 \u00b7 ' + COACH[i][0] + '</b> <span>' + COACH[i][1] + '</span>';
+    }
+  }
+
   // ---------- HUD ----------
   function hud() {
     var S = G.S, MX = maxTx(), left = MX - S.tick, html = '';
@@ -79,6 +126,7 @@
     }
     else if (S.tick > Story.TIDE_TICK) { tide.textContent = 'CLOSED · LOW WATER'; tide.className = 'shut'; }
     else if (S.tick >= Story.TIDE_TICK - 1) { tide.textContent = 'TIDE DROPPING'; tide.className = 'warn'; }
+    else if (S.tick >= Story.NELL_FROM - 1) { tide.textContent = 'OPEN \u00b7 EBB RACING'; tide.className = 'warn'; }
     else { tide.textContent = 'OPEN'; tide.className = ''; }
     $('lampN').textContent = S.act === 2 ? '◀ FLASH NORTH' : '◀ NORTH'; $('lampS').textContent = S.act === 2 ? 'FLASH SOUTH ▶' : 'SOUTH ▶';
     $('standdown').textContent = S.act === 2 ? 'Close the log. Let the night end.' : 'Both ships are accounted for. End the watch.';
@@ -189,6 +237,7 @@
     if (p.say && Sound.hasVoice(p.id)) p.text = p.say;      // a teleprinter line that has since been voiced: caption what is said
     var L = { st: st, id: p.id, text: p.text, t0: G.t, dur: Math.max(2, p.text.length * 0.06), started: false, spk: p.spk || st, who: p.who || null, tele: false };
     L.tele = !!p.tele && !Sound.hasVoice(p.id);     // lines without a voice file come by teleprinter
+    L.read = L.tele && !!Sound.hasRead && Sound.hasRead(p.id) === true;       // ...and some of those are read back aloud by the set's operator voice
     G.line = L; clearChoices(); G.lostT = 0;
     setSub(lineLabel(L), '');
     Sound.speak(p.id, p.text, L.spk, { tele: L.tele,
@@ -246,7 +295,7 @@
     var found = remember('marrow.endings', F.key), logs = two ? remember('marrow.logs', F.log) : getFound('marrow.logs');
     $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = ''; $('endsub').textContent = two ? F.logTitle : ''; $('endsub').className = '';
     $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false; $('endmap').hidden = true;
-    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Music: a short motif synthesised in the browser. Character portraits and scene paintings generated with Google Gemini image generation (AI Studio).';
+    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Music: an adaptive score synthesised in the browser, with no recordings. Teleprinter read-back voice: Kokoro, an open-source text-to-speech model (Apache-2.0). Character portraits and scene paintings generated with Google Gemini image generation (AI Studio).';
     $('end').hidden = false; $('end').classList.remove('fade');
     G.epi = { lines: F.lines.slice(), i: -1, el: null, text: '', t0: 0, dur: 1, done: false, F: F, found: found, logs: logs, waitUntil: G.t + 2.2 };
   }
@@ -274,10 +323,10 @@
   }
   /* The six ways the night can end. Found ones show their name; the rest show a hint. */
   var ENDINGS = [
-    ['all', 'Nobody lost. Not even the one nobody asked you about.'],
-    ['breathing', 'Everyone alive, though not tidily.'],
+    ['all', 'Everyone you spoke to came home. One man you never spoke to went over a rail.'],
+    ['breathing', 'Everyone you spoke to is alive, though not tidily. Count the one in the water.'],
     ['fourth', 'Two ships home, and a voice you never heard.'],
-    ['promise', 'You found her. Then the lamp moved.'],
+    ['promise', 'You found her. Then the lamp was somewhere else.'],
     ['reef', 'A captain who was never given a reason.'],
     ['wren', 'The sea takes its share.']
   ];
@@ -319,7 +368,10 @@
       var keep = { reduce: G.reduce, t: G.t, last: G.last };
       var appEl2 = $('app'); if (appEl2.classList) appEl2.classList.remove('ended'); G.txT = null;
       G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq - 1.15; G.line = null; G.readyAt = { tob: G.t + 1.1 };   // a shade off frequency: your first act is to tune him in
-      G.tuneHint = false;
+      G.tuneHint = false; G.bf = {}; G.beatQ = []; G.beat = null; G.seekTo = null; G.lampMoved = false;
+      var seen = false; try { seen = !!localStorage.getItem('marrow.coach'); } catch (e) {}
+      G.coach = seen ? null : { done: [0, 0, 0, 0], key: '', endAt: 0 };
+      Scene.preload();
       Sound.motif('open');
       G.lockT = 0; G.power = 1; G.dawn = 0; G.lastWord = null; G.epi = null; G.hintT = 0; G.hinted = false;
       G.reduce = keep.reduce;
@@ -415,7 +467,17 @@
     } else { Sound.setTuning(0, 0, 300); }
 
     var sk = fit($('scene'), 960, 400); scene.setTransform(sk, 0, 0, sk, 0, 0);
+    if (G.seekTo != null && !dragging) {
+      var sd = G.seekTo - G.pos, sstep = dt * 34;
+      if (Math.abs(sd) <= sstep) { G.pos = G.seekTo; G.seekTo = null; } else G.pos += (sd > 0 ? 1 : -1) * sstep;
+    }
+    if (G.phase === 'play') {
+      var ten = S.act === 2 ? 0.34 + 0.5 * S.tick / Story.MAX2 + (S.a2.commit != null && !S.a2.life ? 0.14 : 0)
+        : 0.12 + 0.6 * S.tick / Story.MAX_TX + (S.hal.mob ? 0.1 : 0) + (S.nell.wrecked && S.nell.found ? 0.1 : 0) + (S.hal.done === 'aground' ? 0.18 : 0);
+      Sound.score(true, { tension: ten, lamp: S.lamp, act: S.act, speaking: !!(G.line && G.line.started && !G.line.tele), flash: G.flash });
+    } else Sound.score(false);
     Scene.draw(scene, { strobe: G.phase === 'play' && S.act === 2, t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame, tx: G.txT == null ? null : G.t - G.txT });
+    beats(); coach();
     $('onair').classList.toggle('live', G.txT != null && G.t - G.txT < 1.5);
     drawDial(b); drawScope(b, dt); drawPortrait(b);
     $('sig').style.width = Math.round((G.line ? signal(G.line.st) : b.s) * 100) + '%';
@@ -436,43 +498,54 @@
     var pv = $('stpanel'); if (pv.clientWidth !== 0) { fit(pv, 200, 120, 800); Portraits.panel(stpanel, pv.width, pv.height, who, G.t, sig, G.S); }
   }
   function drawDial(b) {
-    var dk = fit($('dial'), 960, 84); dial.setTransform(dk, 0, 0, dk, 0, 0);
-    var g = dial, W = 960, H = 84, x, i, lit = G.phase === 'dying' || G.phase === 'end' ? Math.max(0.15, G.power) : 1;
+    var cvd = $('dial'), zoom = cvd.clientWidth > 0 && cvd.clientWidth < 620;
+    G.zoom = zoom;
+    var g = dial, W = 960, H = zoom ? 236 : 84, F = zoom ? 2.5 : 1, sy = H / 84, U = zoom ? 24 : 9, x, i, lit = G.phase === 'dying' || G.phase === 'end' ? Math.max(0.15, G.power) : 1;
+    if (cvd.height !== H) cvd.height = H;
+    function X(u) { return zoom ? 480 + (u - G.pos) * U : 30 + u * 9; }
     var bg = g.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, shade('#3b2a10', lit)); bg.addColorStop(0.5, shade('#6a4a17', lit)); bg.addColorStop(1, shade('#2a1d0b', lit));
     g.fillStyle = bg; g.fillRect(0, 0, W, H);
     g.textAlign = 'center';
     for (i = 0; i <= 100; i++) {
-      x = 30 + i * 9; var major = i % 10 === 0, mid = i % 5 === 0;
+      x = X(i); if (x < -30 || x > W + 30) continue;
+      var major = i % 10 === 0, mid = i % 5 === 0;
       g.fillStyle = 'rgba(255,231,181,' + (major ? 0.9 : mid ? 0.6 : 0.3) * lit + ')';
-      g.fillRect(x - 0.5, 44, 1.5, major ? 22 : mid ? 15 : 9);
-      if (major) { g.font = '600 12px ui-monospace, Consolas, monospace'; g.fillText(String(2000 + i * 4), x, 80); }
+      g.fillRect(x - 0.5 * F, 44 * sy, 1.5 * F, (major ? 22 : mid ? 15 : 9) * sy);
+      if (major || (zoom && mid)) { g.font = '600 ' + Math.round((major ? 12 : 10) * F) + 'px ui-monospace, Consolas, monospace'; g.fillText(String(2000 + i * 4), x, 80 * sy); }
     }
-    g.font = '600 10px ui-monospace, Consolas, monospace'; g.fillStyle = 'rgba(255,231,181,' + 0.45 * lit + ')';
-    g.textAlign = 'left'; g.fillText('kHz  ·  MARINE BAND', 30, 14); g.textAlign = 'center';
-    // pencilled labels for stations already heard
+    g.font = '600 ' + Math.round(10 * F * (zoom ? 0.8 : 1)) + 'px ui-monospace, Consolas, monospace'; g.fillStyle = 'rgba(255,231,181,' + 0.45 * lit + ')';
+    g.textAlign = 'left'; g.fillText(zoom ? 'kHz' : 'kHz  ·  MARINE BAND', zoom ? 16 : 30, 14 * sy); g.textAlign = 'center';
+    // pencilled labels for stations already heard (off the edge of a zoomed dial: an arrow that says which way they are)
+    var offL = 0, offR = 0;
     keys().forEach(function (k) {
       if (!G.S.met[k]) return;
-      var sx = 30 + ST[k].freq * 9;
-      g.save(); g.translate(sx, 30); g.rotate(-0.06);
-      g.fillStyle = 'rgba(240,232,214,' + 0.92 * lit + ')'; var w = ST[k].label.length * 7.4 + 12; g.fillRect(-w / 2, -13, w, 16);
-      g.fillStyle = '#2a2a33'; g.font = 'italic 600 11px Georgia, serif'; g.fillText(ST[k].label, 0, -1); g.restore();
+      var sx = X(ST[k].freq), w = (ST[k].label.length * 7.4 + 12) * F;
+      if (zoom && (sx < w / 2 + 6 || sx > W - w / 2 - 70)) {
+        var left = sx < 480, row = left ? offL++ : offR++;
+        g.font = 'italic 600 ' + Math.round(10 * F) + 'px Georgia, serif'; g.textAlign = left ? 'left' : 'right';
+        g.fillStyle = 'rgba(240,232,214,' + 0.8 * lit + ')'; g.fillText(left ? '\u25c0 ' + ST[k].label : ST[k].label + ' \u25b6', left ? 70 : W - 76, (26 + row * 12) * sy);
+        g.textAlign = 'center'; return;
+      }
+      g.save(); g.translate(sx, 30 * sy); g.rotate(-0.06);
+      g.fillStyle = 'rgba(240,232,214,' + 0.92 * lit + ')'; g.fillRect(-w / 2, -13 * F, w, 16 * F);
+      g.fillStyle = '#2a2a33'; g.font = 'italic 600 ' + Math.round(11 * F) + 'px Georgia, serif'; g.fillText(ST[k].label, 0, -1 * F); g.restore();
     });
     // needle
-    x = 30 + G.pos * 9;
+    x = X(G.pos);
     // tuning eye: a green fan that closes as the signal locks, like the valve sets had
-    var eyeS = G.line ? signal(G.line.st) : b.s, ex = 930, ey = 20, open = (1 - eyeS) * 1.35 + 0.05;
-    g.fillStyle = '#04120b'; g.beginPath(); g.arc(ex, ey, 13, 0, 6.3); g.fill();
-    g.fillStyle = 'rgba(125,255,184,' + (0.55 + 0.4 * eyeS) * lit + ')'; g.beginPath(); g.moveTo(ex, ey); g.arc(ex, ey, 12, Math.PI / 2 + open, Math.PI / 2 - open + 6.283); g.closePath(); g.fill();
-    g.fillStyle = '#04120b'; g.beginPath(); g.arc(ex, ey, 3.2, 0, 6.3); g.fill();
-    g.strokeStyle = 'rgba(232,190,120,' + 0.6 * lit + ')'; g.lineWidth = 1; g.beginPath(); g.arc(ex, ey, 13.5, 0, 6.3); g.stroke();
+    var eyeS = G.line ? signal(G.line.st) : b.s, er = zoom ? 26 : 13, ex = W - er - 17, ey = er + 7, open = (1 - eyeS) * 1.35 + 0.05;
+    g.fillStyle = '#04120b'; g.beginPath(); g.arc(ex, ey, er, 0, 6.3); g.fill();
+    g.fillStyle = 'rgba(125,255,184,' + (0.55 + 0.4 * eyeS) * lit + ')'; g.beginPath(); g.moveTo(ex, ey); g.arc(ex, ey, er - 1, Math.PI / 2 + open, Math.PI / 2 - open + 6.283); g.closePath(); g.fill();
+    g.fillStyle = '#04120b'; g.beginPath(); g.arc(ex, ey, er * 0.25, 0, 6.3); g.fill();
+    g.strokeStyle = 'rgba(232,190,120,' + 0.6 * lit + ')'; g.lineWidth = 1; g.beginPath(); g.arc(ex, ey, er + 0.5, 0, 6.3); g.stroke();
     // the band lights up for a moment when you transmit
     var txp = G.txT != null ? Math.max(0, 1 - (G.t - G.txT) / 1.2) : 0;
     if (txp > 0) { g.fillStyle = 'rgba(255,120,90,' + 0.22 * txp + ')'; g.fillRect(0, 0, W, H); }
-    var glow = g.createRadialGradient(x, 50, 2, x, 50, 60); glow.addColorStop(0, 'rgba(255,90,60,' + (0.22 + 0.4 * b.s) * lit + ')'); glow.addColorStop(1, 'rgba(255,90,60,0)');
-    g.fillStyle = glow; g.fillRect(x - 60, 0, 120, H);
-    g.fillStyle = shade('#ff5a3c', Math.max(0.4, lit)); g.fillRect(x - 1.5, 40, 3, H - 44);
-    g.beginPath(); g.moveTo(x - 7, 36); g.lineTo(x + 7, 36); g.lineTo(x, 46); g.fill();
+    var gr = 60 * F, glow = g.createRadialGradient(x, 50 * sy, 2, x, 50 * sy, gr); glow.addColorStop(0, 'rgba(255,90,60,' + (0.22 + 0.4 * b.s) * lit + ')'); glow.addColorStop(1, 'rgba(255,90,60,0)');
+    g.fillStyle = glow; g.fillRect(x - gr, 0, gr * 2, H);
+    g.fillStyle = shade('#ff5a3c', Math.max(0.4, lit)); g.fillRect(x - 1.5 * F, 40 * sy, 3 * F, H - 44 * sy);
+    g.beginPath(); g.moveTo(x - 7 * F, 36 * sy); g.lineTo(x + 7 * F, 36 * sy); g.lineTo(x, 46 * sy); g.fill();
   }
   function shade(hex, k) {
     var p = parseInt(hex.slice(1), 16);
@@ -496,15 +569,58 @@
   function setPos(p) { G.pos = Math.max(0, Math.min(100, p)); }
   var dragging = false;
   function dialX(e) { var r = $('dial').getBoundingClientRect(); return ((e.clientX - r.left) / r.width * 960 - 30) / 9; }
-  $('band').addEventListener('pointerdown', function (e) { dragging = true; $('band').setPointerCapture(e.pointerId); setPos(dialX(e)); });
-  $('band').addEventListener('pointermove', function (e) { if (dragging) setPos(dialX(e)); });
-  $('band').addEventListener('pointerup', function () { dragging = false; });
-  $('band').addEventListener('pointercancel', function () { dragging = false; });
+  var dragX0 = 0, dragP0 = 0;
+  function slide(e) { var r = $('dial').getBoundingClientRect(); setPos(dragP0 - (e.clientX - dragX0) / r.width * 40); }       // 40 units of band are on screen when zoomed
+  function nearest() {       // the station whose carrier the needle is already inside, if any
+    var best = null, bs = 0.2; keys().forEach(function (k) { var sg = signal(k); if (sg > bs) { bs = sg; best = k; } }); return best;
+  }
+  $('band').addEventListener('pointerdown', function (e) {
+    dragging = true; G.seekTo = null; try { $('band').setPointerCapture(e.pointerId); } catch (err) {}
+    if (G.zoom) { dragX0 = e.clientX; dragP0 = G.pos; } else setPos(dialX(e));
+  });
+  $('band').addEventListener('pointermove', function (e) { if (dragging) { if (G.zoom) slide(e); else setPos(dialX(e)); } });
+  function dragEnd() {
+    if (dragging && G.zoom) { var k = nearest(); if (k) G.seekTo = ST[k].freq; }       // a thumb is not a fine-tuning knob: settle onto the carrier it found
+    dragging = false;
+  }
+  $('band').addEventListener('pointerup', dragEnd);
+  $('band').addEventListener('pointercancel', dragEnd);
+  /* Seek: glide to the next strong carrier in that direction, or to the end of the band if there is none.
+     A weak set (the bottom of the dial) is passed over until somebody has told you it is there. */
+  function seekable(k) {
+    var S = G.S;
+    if (k !== 'nell') return true;
+    return S.act === 2 ? !!(S.a2 && (S.a2.cases.marker || S.a2.cases.petrel)) : (S.knows.nell || S.met.nell);
+  }
+  function seek(dir) {
+    if (G.phase !== 'play') return;
+    var from = G.seekTo != null ? G.seekTo : G.pos, best = null;
+    keys().forEach(function (k) {
+      if (!seekable(k)) return; var fq = ST[k].freq;
+      if ((fq - from) * dir > 0.4 && (best == null || (fq - best) * dir < 0)) best = fq;
+    });
+    G.seekTo = best == null ? (dir > 0 ? 100 : 0) : best; Sound.click(dir > 0 ? 520 : 440);
+  }
+  function hold(id, fn) {
+    var el = $(id), tm = null; if (!el) return;
+    function stop() { if (tm) { clearInterval(tm); tm = null; } }
+    el.addEventListener('pointerdown', function (e) { e.preventDefault(); fn(); stop(); tm = setInterval(fn, 110); });
+    ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (n) { el.addEventListener(n, stop); });
+  }
+  if ($('seekL')) { $('seekL').onclick = function () { seek(-1); }; $('seekR').onclick = function () { seek(1); }; }
+  hold('nudgeL', function () { if (G.phase === 'play') { G.seekTo = null; setPos(G.pos - 0.3); } });
+  hold('nudgeR', function () { if (G.phase === 'play') { G.seekTo = null; setPos(G.pos + 0.3); } });
+  // caption size: three steps, remembered
+  var capN = 0; try { capN = +localStorage.getItem('marrow.cap') || 0; } catch (e) {}
+  function capApply() { var ap = $('app'); if (ap && ap.classList) { ap.classList.remove('cap1'); ap.classList.remove('cap2'); if (capN) ap.classList.add('cap' + capN); } if ($('capsize')) $('capsize').textContent = ['CAPTIONS A', 'CAPTIONS A+', 'CAPTIONS A++'][capN]; }
+  if ($('capsize')) $('capsize').onclick = function () { capN = (capN + 1) % 3; try { localStorage.setItem('marrow.cap', String(capN)); } catch (e) {} capApply(); };
+  capApply();
+  $('scene').addEventListener('pointerdown', function () { if (G.beat && G.t - G.beat.t0 > 0.6) G.beat.t0 = G.t - Scene.BEAT_LEN + 0.5; });       // a tap lets a cut-in go
   $('band').addEventListener('wheel', function (e) { e.preventDefault(); setPos(G.pos + (e.deltaY > 0 ? 0.5 : -0.5)); }, { passive: false });
 
   function setLamp(side) {
     if (G.phase !== 'play' || G.S.lamp === side) return;
-    G.S.lamp = side; Sound.lever(); G.shownKey = ''; hud();
+    G.S.lamp = side; G.lampMoved = true; Sound.lever(); Sound.lampCue(side); G.shownKey = ''; hud();
   }
   $('lampN').onclick = function () { setLamp('north'); };
   $('lampS').onclick = function () { setLamp('south'); };
@@ -526,8 +642,10 @@
     if (G.phase === 'end') { if (e.key === ' ') { e.preventDefault(); if (G.epi && !G.epi.done) epiFinish(); } return; }
     if (G.phase !== 'play') return;
     var step = e.shiftKey ? 0.12 : 0.45;
-    if (e.key === 'ArrowLeft') { setPos(G.pos - step); e.preventDefault(); }
-    else if (e.key === 'ArrowRight') { setPos(G.pos + step); e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { G.seekTo = null; setPos(G.pos - step); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { G.seekTo = null; setPos(G.pos + step); e.preventDefault(); }
+    else if (e.key === 'PageDown' || e.key === ']') { seek(1); e.preventDefault(); }
+    else if (e.key === 'PageUp' || e.key === '[') { seek(-1); e.preventDefault(); }
     else if ((e.key === 'v' || e.key === 'V') && !e.repeat) talkStart();
     else if (e.key === 'l' || e.key === 'L') setLamp(G.S.lamp === 'north' ? 'south' : 'north');
     else if (e.key === ' ') { e.preventDefault(); skipLine(); }

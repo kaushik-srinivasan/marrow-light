@@ -71,7 +71,7 @@
       if (S.ada.rescue) { a.tx = SOUTH_X + 6; a.ty = 224; a.ts = 0.9; }
     } else if (S.ada.route === 'north') { a.tx = 430; a.ty = HOR + 14; a.ts = 0.6; a.ttilt = 0.07; }
     else { a.tx = 850; a.ty = HOR + 12; a.ts = 0.55; }
-    var nd = S.nell.done || (f && f.nell);
+    var nd = S.nell.done || (f && f.nell) || (S.nell.wrecked ? 'marker' : null);
     n.ta = nd ? 0 : (S.nell.found ? 1 : 0.35);
     if (nd === 'beach' || nd === 'drift') { n.tx = 700; n.ty = 380; }
   }
@@ -311,6 +311,13 @@
       for (k = 0; k < gulls.length; k++) { var u = gulls[k], gx = (u.x + t * u.v) % (W + 40) - 20, fl = Math.sin(t * 5 + u.p) * 3 * u.s; g.beginPath(); g.moveTo(gx - 6 * u.s, u.y + fl); g.quadraticCurveTo(gx - 3 * u.s, u.y - 3 * u.s, gx, u.y); g.quadraticCurveTo(gx + 3 * u.s, u.y - 3 * u.s, gx + 6 * u.s, u.y + fl); g.stroke(); }
     }
 
+    // the painted night: one gouache plate of sky and sea from the same set as the portraits. The code keeps everything that moves.
+    var plate = art('bg_sea'), pa = plate ? clamp(1 - dawn * 1.15) * 0.94 : 0;
+    if (pa > 0.01) {
+      g.globalAlpha = pa; g.drawImage(plate, -8 + Math.sin(t * 0.05) * 6, 0, W + 16, H); g.globalAlpha = 1;
+      if (flash * fk > 0.03) { g.fillStyle = 'rgba(190,205,235,' + flash * fk * 0.16 + ')'; g.fillRect(0, 0, W, HOR + 6); }
+    }
+
     // headland with the village: home
     g.fillStyle = mix('#060b11', '#3b2f3c', dawn);
     g.beginPath(); g.moveTo(headland[0][0], headland[0][1]); for (k = 1; k < headland.length; k++) g.lineTo(headland[k][0], headland[k][1]); g.closePath(); g.fill();
@@ -320,9 +327,10 @@
     for (var row = 0; row < 24; row++) {
       y = HOR + row * row * 0.36 + row * 2.2; var amp = (1.2 + row * 0.46) * (0.3 + 0.7 * storm), sp = 0.7 + row * 0.07, shade = row / 23;
       g.fillStyle = mix(mix('#16303f', '#050c13', shade), mix('#e0a070', '#27455a', shade), dawn);
+      g.globalAlpha = 1 - pa * 0.62;       // over the painted sea the swells are a moving glaze, not a repaint
       g.beginPath(); g.moveTo(0, H); g.lineTo(0, y);
       for (x = 0; x <= W; x += 12) g.lineTo(x, y + Math.sin(x * 0.021 * (1.4 - shade * 0.6) + t * sp + row * 1.7) * amp + Math.sin(x * 0.049 + t * sp * 1.6 + row) * amp * 0.45);
-      g.lineTo(W, H); g.fill();
+      g.lineTo(W, H); g.fill(); g.globalAlpha = 1;
       if (row % 2 === 0 && row > 1) {                   // foam on the crests
         g.strokeStyle = 'rgba(200,222,232,' + (0.05 + 0.07 * shade) * (0.3 + 0.7 * storm) + ')'; g.lineWidth = 0.8; g.beginPath();
         for (x = (row * 53) % 90; x < W; x += 90 + row * 3) { var fx = x + Math.sin(t * 0.6 + row) * 20, fy = y + Math.sin(fx * 0.021 * (1.4 - shade * 0.6) + t * sp + row * 1.7) * amp - 0.5; g.moveTo(fx, fy); g.lineTo(fx + 16 + row, fy + 0.6); }
@@ -351,6 +359,24 @@
       var fl2 = (t * 0.33) % 1, fxx = ships.hal.x + 10, fyy = ships.hal.y - 28 - fl2 * 110 + fl2 * fl2 * 30;
       var fh = g.createRadialGradient(fxx, fyy, 0, fxx, fyy, 26); fh.addColorStop(0, 'rgba(255,80,60,' + (1 - fl2) + ')'); fh.addColorStop(1, 'rgba(255,80,60,0)');
       g.fillStyle = fh; g.beginPath(); g.arc(fxx, fyy, 26, 0, TAU); g.fill();
+    }
+    if (S.act !== 2 && S.hal.mob && S.hal.done !== 'aground' && dawn < 0.5) {       // a man overboard: his lifebuoy light, and a red flare from the ferry while she is still out there
+      var mbx = 392 + Math.sin(t * 0.31) * 9, mby = 252 + Math.sin(t * 1.5) * 2.4, mba = 0.55 + 0.45 * Math.sin(t * 5.2);
+      var mh = g.createRadialGradient(mbx, mby - 3, 0, mbx, mby - 3, 8); mh.addColorStop(0, 'rgba(255,196,96,' + 0.9 * mba + ')'); mh.addColorStop(1, 'rgba(255,196,96,0)');
+      g.fillStyle = mh; g.beginPath(); g.arc(mbx, mby - 3, 8, 0, TAU); g.fill();
+      g.strokeStyle = 'rgba(232,96,60,0.9)'; g.lineWidth = 1.6; g.beginPath(); g.ellipse(mbx, mby, 3.6, 1.5, 0, 0, TAU); g.stroke();
+      glitter(g, mbx, mby, '#ffc460', t, 3, 0.35 * mba);
+      if (!S.hal.done) {
+        var mf = (t * 0.27) % 1, mfx = ships.hal.x + 6, mfy = ships.hal.y - 24 - mf * 96 + mf * mf * 26;
+        var mfh = g.createRadialGradient(mfx, mfy, 0, mfx, mfy, 20); mfh.addColorStop(0, 'rgba(255,70,50,' + (1 - mf) * ships.hal.a + ')'); mfh.addColorStop(1, 'rgba(255,70,50,0)');
+        g.fillStyle = mfh; g.beginPath(); g.arc(mfx, mfy, 20, 0, TAU); g.fill();
+      }
+    }
+    if (S.act !== 2 && S.nell.wrecked && S.nell.found && dawn < 0.6) {       // the skiff is gone: one small torch, high on the south marker
+      var tk = 0.5 + 0.5 * Math.sin(t * 7.3) * Math.sin(t * 1.9), th = g.createRadialGradient(706, 228, 0, 706, 228, 9);
+      th.addColorStop(0, 'rgba(255,214,120,' + (0.35 + 0.6 * tk) + ')'); th.addColorStop(1, 'rgba(255,214,120,0)');
+      g.fillStyle = th; g.beginPath(); g.arc(706, 228, 9, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(8,10,12,0.95)'; g.beginPath(); g.arc(706, 231, 2.1, 0, TAU); g.fill(); g.fillRect(704.6, 232, 2.8, 5.5);
     }
     drawSkiff(g, ships.nell, S, t, clamp(lit + reveal * 0.6), clamp(south), dawn);
     if (S.act !== 2 && S.nell.found && !S.nell.done && south > 0.85 && power > 0.5) {      // the beam has her
@@ -438,7 +464,20 @@
       }
     }
     if (power < 1) { g.fillStyle = 'rgba(0,0,0,' + (1 - power) * 0.55 + ')'; g.fillRect(0, 0, W, H); }
+    var gr = grain(); if (gr) { g.globalAlpha = 0.5; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   }
+  var grainPat = null, grainTried = false;
+  function grain() {       // a small tile of soft speckle and short brush marks, made once
+    if (grainTried) return grainPat; grainTried = true;
+    try {
+      var c = document.createElement('canvas'); c.width = 160; c.height = 160; var x = c.getContext('2d'), r = rng(4242), i;
+      for (i = 0; i < 2600; i++) { var v = r(); x.fillStyle = v > 0.5 ? 'rgba(255,244,220,' + (0.02 + r() * 0.05) + ')' : 'rgba(0,6,12,' + (0.03 + r() * 0.07) + ')'; x.fillRect(r() * 160, r() * 160, 1 + r() * 1.6, 1 + r() * 1.2); }
+      for (i = 0; i < 90; i++) { x.strokeStyle = r() > 0.5 ? 'rgba(255,240,214,' + (0.015 + r() * 0.03) + ')' : 'rgba(0,8,14,' + (0.02 + r() * 0.04) + ')'; x.lineWidth = 0.6 + r() * 1.4; var bx = r() * 160, by = r() * 160, bl = 8 + r() * 26; x.beginPath(); x.moveTo(bx, by); x.lineTo(bx + bl, by + (r() - 0.5) * 3); x.stroke(); }
+      grainPat = g0(c);
+    } catch (e) { grainPat = null; }
+    return grainPat;
+  }
+  function g0(c) { var t = document.createElement('canvas').getContext('2d'); return t.createPattern(c, 'repeat'); }
 
   function buoy(g, x, y, col, a, t, lit) {
     var by = y + Math.sin(t * 1.5 + x) * 2.2, tl = Math.sin(t * 1.2 + x) * 0.12;
@@ -451,5 +490,97 @@
     if (a > 0.5) glitter(g, x, by, col, t, 4, 0.4);
   }
 
-  root.Scene = { draw: draw, NORTH_X: NORTH_X, SOUTH_X: SOUTH_X, W: W, H: H };
+  // ---- cinematic cut-ins: a painted frame, moved and lit in code, over the lamp-room window for a few seconds ----
+  var ART;
+  function art(key) {
+    if (!ART) ART = {};
+    if (ART[key] === undefined) {
+      ART[key] = null;
+      if (typeof Image !== 'undefined') { var im = new Image(); im.onload = function () { ART[key] = im; }; im.onerror = function () { ART[key] = false; }; im.src = 'art/' + key + '.jpg'; }
+    }
+    return ART[key];
+  }
+  var BEATS = {
+    nell:      { img: 'v_nell', cap: 'THE LAMP FINDS HER',              sub: 'South Gap. One oar. One torch.',               fx: 610, fy: 372, tone: 'warm' },
+    wreck:     { img: 'c_wreck', cap: 'THE SKIFF IS GONE',              sub: 'The lamp was somewhere else.',                 fx: 330, fy: 150, tone: 'dark' },
+    reef:      { img: 'c_reef', cap: 'HALCYON STRIKES THE NORTH REEF',  sub: 'Thirty-one passengers. No light to steer by.', fx: 600, fy: 300, tone: 'red' },
+    overboard: { img: 'c_mob',  cap: 'MAN OVERBOARD',                   sub: 'Halcyon was still waiting on your lamp.',      fx: 300, fy: 380, tone: 'red' },
+    launch:    { img: 'v_life', cap: 'THE LIFEBOAT IS AWAY',            sub: 'One boat. One run.',                           fx: 650, fy: 230, tone: 'cold' }
+  };
+  var BEAT_LEN = 4.6;
+  function preload() { art('bg_sea'); art('v_nell'); art('v_life'); art('c_wreck'); art('c_mob'); art('c_reef'); }
+  /* b: { kind, t (seconds since it began), reduce }. Returns false when the cut-in has finished. */
+  function beat(g, b) {
+    var B = BEATS[b.kind]; if (!B || b.t >= BEAT_LEN) return false;
+    var p = b.t / BEAT_LEN, a = clamp(b.t / 0.45) * clamp((BEAT_LEN - b.t) / 0.7), im = art(B.img), k, still = !!b.reduce;
+    var fw = 600, fh = 360, fx0 = (W - fw) / 2, fy0 = (H - fh) / 2 - 2, sx = fw / 960, sy = fh / 576;       // painting space is 960 x 576 (the 640 x 384 file, times 1.5)
+    g.save();
+    g.fillStyle = 'rgba(1,3,6,' + 0.72 * a + ')'; g.fillRect(0, 0, W, H);
+    g.globalAlpha = a;
+    var shake = (!still && (b.kind === 'reef') && b.t > 0.5 && b.t < 2.2) ? (2.2 - b.t) * 3.2 : 0;
+    g.translate(fx0 + (shake ? Math.sin(b.t * 57) * shake : 0), fy0 + (shake ? Math.cos(b.t * 43) * shake * 0.7 : 0));
+    g.beginPath(); g.rect(0, 0, fw, fh); g.clip();
+    g.fillStyle = '#05080c'; g.fillRect(0, 0, fw, fh);
+    // the painting, pushed in slowly towards what matters
+    var z = still ? 1.06 : 1.03 + 0.11 * p, bob = (!still && b.kind === 'launch') ? Math.sin(b.t * 2.4) * 5 : 0, tilt = (!still && b.kind === 'reef') ? clamp((b.t - 0.5) / 1.6) * 0.055 : (!still && b.kind === 'launch') ? Math.sin(b.t * 1.2) * 0.012 : 0;
+    g.save();
+    g.translate(B.fx * sx, B.fy * sy + bob); g.rotate(tilt); g.scale(z, z); g.translate(-B.fx * sx, -B.fy * sy);
+    if (im) g.drawImage(im, 0, 0, fw, fh);
+    else { var bg = g.createLinearGradient(0, 0, 0, fh); bg.addColorStop(0, '#0a1420'); bg.addColorStop(1, '#03070b'); g.fillStyle = bg; g.fillRect(0, 0, fw, fh); }
+    g.scale(sx, sy);
+    g.globalCompositeOperation = 'lighter';
+    if (b.kind === 'wreck') {
+      // no beam here: one torch, guttering at the top of the post, and spray coming off the rocks under her
+      var wf = 0.55 + 0.45 * Math.sin(b.t * 12) * Math.sin(b.t * 4.3), wg = g.createRadialGradient(375, 105, 0, 375, 105, 120);
+      wg.addColorStop(0, 'rgba(255,196,96,' + 0.6 * wf + ')'); wg.addColorStop(1, 'rgba(255,196,96,0)'); g.fillStyle = wg; g.beginPath(); g.arc(375, 105, 120, 0, TAU); g.fill();
+      if (!still) for (k = 0; k < 22; k++) { var wq = (b.t * (0.6 + (k % 5) * 0.12) + k * 0.41) % 1, wx = 250 + (k * 53 % 330) + wq * 30, wy = 400 - Math.sin(wq * 3.14) * (60 + (k % 6) * 14); g.fillStyle = 'rgba(232,242,248,' + 0.5 * (1 - wq) + ')'; g.fillRect(wx, wy, 3, 3); }
+    } else if (b.kind === 'nell') {
+      // the beam: swings down from the tower until it lies across the skiff
+      var on = clamp((b.t - 0.5) / 1.5), e = on * on * (3 - 2 * on);
+      var ang = -0.16 + e * 0.50, ox = 136, oy = 143, len = 620, wd = 0.11;
+      var cone = g.createLinearGradient(ox, oy, ox + Math.cos(ang) * len, oy + Math.sin(ang) * len);
+      cone.addColorStop(0, 'rgba(255,214,140,' + 0.55 * (0.35 + 0.65 * e) + ')'); cone.addColorStop(1, 'rgba(255,214,140,0)');
+      g.fillStyle = cone; g.beginPath(); g.moveTo(ox, oy); g.lineTo(ox + Math.cos(ang - wd) * len, oy + Math.sin(ang - wd) * len); g.lineTo(ox + Math.cos(ang + wd) * len, oy + Math.sin(ang + wd) * len); g.closePath(); g.fill();
+      var glow = g.createRadialGradient(610, 372, 0, 610, 372, 150); glow.addColorStop(0, 'rgba(255,222,150,' + 0.42 * e + ')'); glow.addColorStop(1, 'rgba(255,222,150,0)');
+      g.fillStyle = glow; g.beginPath(); g.arc(610, 372, 150, 0, TAU); g.fill();
+      var fl = 0.6 + 0.4 * Math.sin(b.t * 13) * Math.sin(b.t * 5.1), tg = g.createRadialGradient(642, 300, 0, 642, 300, 30);       // her torch
+      tg.addColorStop(0, 'rgba(255,190,90,' + 0.75 * fl + ')'); tg.addColorStop(1, 'rgba(255,190,90,0)'); g.fillStyle = tg; g.beginPath(); g.arc(642, 300, 30, 0, TAU); g.fill();
+      if (!still) for (k = 0; k < 14; k++) { var gx = 470 + ((k * 61 + b.t * 40) % 300), gy = 392 + (k * 37 % 120), ga = e * (0.5 + 0.5 * Math.sin(b.t * 6 + k * 1.7)); g.fillStyle = 'rgba(255,230,170,' + 0.5 * clamp(ga) + ')'; g.fillRect(gx, gy, 9, 1.6); }
+    } else if (b.kind === 'reef' || b.kind === 'overboard') {
+      // the painted flare burns: its glow breathes over the water, and (overboard) the lifebuoy's light flickers
+      var fr = clamp((b.t - 0.4) / 0.5) * (0.62 + 0.38 * Math.sin(b.t * 9)), flx = b.kind === 'reef' ? 468 : 600, fly = b.kind === 'reef' ? 158 : 85;
+      var rg = g.createRadialGradient(flx, fly, 0, flx, fly, 300); rg.addColorStop(0, 'rgba(255,80,50,' + 0.5 * fr + ')'); rg.addColorStop(0.5, 'rgba(255,70,45,' + 0.14 * fr + ')'); rg.addColorStop(1, 'rgba(255,70,45,0)');
+      g.fillStyle = rg; g.beginPath(); g.arc(flx, fly, 300, 0, TAU); g.fill();
+      if (b.kind === 'overboard') {
+        var bl = 0.5 + 0.5 * Math.sin(b.t * 15) * Math.sin(b.t * 3.7), bgl = g.createRadialGradient(248, 393, 0, 248, 393, 70);
+        bgl.addColorStop(0, 'rgba(255,200,110,' + 0.6 * bl + ')'); bgl.addColorStop(1, 'rgba(255,200,110,0)'); g.fillStyle = bgl; g.beginPath(); g.arc(248, 393, 70, 0, TAU); g.fill();
+      } else if (!still) {
+        for (k = 0; k < 24; k++) { var rq = (b.t * (0.7 + (k % 5) * 0.14) + k * 0.37) % 1, rx2 = 590 + (k * 41 % 230) + rq * 26, ry2 = 372 - Math.sin(rq * 3.14) * (70 + (k % 7) * 13); g.fillStyle = 'rgba(235,245,250,' + 0.5 * (1 - rq) + ')'; g.fillRect(rx2, ry2, 3, 3); }
+        if (b.t > 0.45 && b.t < 0.75) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(0, 0, 960, 576); }       // the strike
+      }
+    } else if (b.kind === 'launch') {
+      // her searchlight breathes, and the tower's flashes catch the spray
+      var sl = 0.55 + 0.45 * Math.sin(b.t * 3.1), sg = g.createLinearGradient(560, 195, 250, 290); sg.addColorStop(0, 'rgba(255,240,200,' + 0.45 * sl + ')'); sg.addColorStop(1, 'rgba(255,240,200,0)');
+      g.fillStyle = sg; g.beginPath(); g.moveTo(560, 195); g.lineTo(240, 215); g.lineTo(250, 380); g.closePath(); g.fill();
+      var st = still ? 0.3 : Math.max(0, Math.sin(b.t * 5.4)); st = st * st * st;
+      g.fillStyle = 'rgba(255,236,190,' + 0.20 * st + ')'; g.fillRect(0, 0, 960, 576);
+      if (!still) for (k = 0; k < 26; k++) { var q = (b.t * (0.7 + (k % 5) * 0.13) + k * 0.37) % 1, px = 720 + Math.cos(k * 2.4) * 40 + q * (80 + k * 4), py = 300 - Math.sin(q * 3.14) * (70 + (k % 7) * 12) + (k % 3) * 8; g.fillStyle = 'rgba(235,245,250,' + 0.55 * (1 - q) + ')'; g.fillRect(px, py, 3, 3); }
+    }
+    g.globalCompositeOperation = 'source-over';
+    if (b.kind === 'reef' && im) { g.fillStyle = '#9aa29d'; g.fillRect(742, 262, 62, 16); }       // painted-out lettering on the generated hull: no real ship's name in the game
+    // rain, in front of everything
+    if (!still) { g.strokeStyle = 'rgba(200,215,230,0.20)'; g.lineWidth = 1.5; g.beginPath(); for (k = 0; k < 46; k++) { var rx = (k * 131 + b.t * 520) % 1040 - 40, ry = (k * 89 + b.t * 900) % 640 - 30; g.moveTo(rx, ry); g.lineTo(rx - 9, ry + 30); } g.stroke(); }
+    g.restore();
+    // letterbox, caption, a thin frame
+    var vg = g.createRadialGradient(fw / 2, fh / 2, fh * 0.35, fw / 2, fh / 2, fw * 0.72); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.62)'); g.fillStyle = vg; g.fillRect(0, 0, fw, fh);
+    var bar = 30 * clamp(b.t / 0.5); g.fillStyle = '#020304'; g.fillRect(0, 0, fw, bar); g.fillRect(0, fh - bar - 24, fw, bar + 24);
+    var ca = clamp((b.t - 0.7) / 0.6);
+    g.textAlign = 'left'; g.font = '700 15px ui-monospace, Consolas, monospace'; g.fillStyle = 'rgba(255,196,96,' + ca + ')'; g.fillText(B.cap, 18, fh - 31);
+    g.font = 'italic 13px Georgia, serif'; g.fillStyle = 'rgba(214,222,230,' + 0.9 * clamp((b.t - 1.2) / 0.6) + ')'; g.fillText(B.sub, 18, fh - 12);
+    g.strokeStyle = 'rgba(232,190,120,0.55)'; g.lineWidth = 1; g.strokeRect(0.5, 0.5, fw - 1, fh - 1);
+    g.restore();
+    return true;
+  }
+
+  root.Scene = { draw: draw, beat: beat, preload: preload, BEATS: BEATS, BEAT_LEN: BEAT_LEN, NORTH_X: NORTH_X, SOUTH_X: SOUTH_X, W: W, H: H };
 })(window);

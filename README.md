@@ -7,7 +7,7 @@ A twelve-minute interactive radio drama in two parts, played on a marine-band di
 You are the relief keeper at Marrow Light on the worst night of the year. Turn the dial to find voices in the
 static, answer them, and decide where a single lamp points. Every transmission burns the generator. Then the generator dies, and the night is only half over: a hand crank, a lamp that can only flash, one lifeboat with one run, and a log to write before dawn. Six endings to the storm, five to the log.
 
-Lines that do not have a recorded voice yet arrive by teleprinter.
+In part two, messages that arrive by teleprinter are read back aloud by one plain voice.
 
 ## Controls
 - Drag the dial, or use the arrow keys (Shift for fine tuning)
@@ -29,12 +29,14 @@ Static files, no build step. From this folder: `python -m http.server 8000` then
 - `tools/sim.mjs` - 60,000 randomised playthroughs: no stuck states, every ending and every line reachable
 - `tools/smoke.mjs` - runs the real game loop headless against a stub DOM
 - `tools/gen_voices.mjs` - the script that generated the voice lines and sound effects
-- `tools/reset_batch.py` - voices the remaining Part Two lines once the monthly free credits reset
+- `tools/reset_batch.py` - optional: voices remaining lines with ElevenLabs once monthly free credits reset
+- `tools/prove.mjs` - exhaustive search of both halves of the night: proves no run of the game loses nothing
 
 ## Credits
 Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io).
 
 Voices: ElevenLabs text-to-speech (Multilingual v2, and Eleven v3 with audio tags for the peak lines). Storm bed and ship horn: ElevenLabs Sound Effects.
+Teleprinter read-back voice (`audio/rd/`): Kokoro-82M, an open-source text-to-speech model (Apache-2.0), run locally.
 Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0 public domain), trimmed and looped.
-Music: a short motif synthesised in the browser by the game's own code (no samples, no music files).
-Character portraits and scene paintings (`art/`): AI-generated with Google Gemini image generation in Google AI Studio, then cropped and resized. The storm scene itself is drawn in code.
+Music: an adaptive score synthesised in the browser by the game's own code (no samples, no music files).
+Character portraits, scene paintings and the painted frames of the cut-ins, a sky-and-sea backdrop and the title image (`art/`, 15 images): AI-generated with Google Gemini image generation in Google AI Studio, then cropped and resized. The storm scene itself, and the light, rain and motion over the cut-ins, are drawn in code.

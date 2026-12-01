@@ -21,6 +21,7 @@
     g.drawImage(im, (w - dw) / 2 + (ox || 0), (h - dh) / 2 + (oy || 0), dw, dh);
   }
   function paintPortrait(g, who, t, talk) {
+    if (who === 'unknown') return false;       // no painting for a voice nobody has met: the drawn card is used
     var im = art('p_' + who); if (!im) return false;
     cover(g, im, 120, 140, 1.02 + (talk ? 0.012 * Math.abs(Math.sin(t * 6)) : 0), 0, 0);
     if (talk) { var gl = g.createLinearGradient(0, 90, 0, 140); gl.addColorStop(0, 'rgba(255,214,130,0)'); gl.addColorStop(1, 'rgba(255,214,130,' + (0.10 + 0.10 * Math.abs(Math.sin(t * 6))) + ')'); g.fillStyle = gl; g.fillRect(0, 90, 120, 50); }
