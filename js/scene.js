@@ -327,12 +327,12 @@
     for (var row = 0; row < 24; row++) {
       y = HOR + row * row * 0.36 + row * 2.2; var amp = (1.2 + row * 0.46) * (0.3 + 0.7 * storm), sp = 0.7 + row * 0.07, shade = row / 23;
       g.fillStyle = mix(mix('#16303f', '#050c13', shade), mix('#e0a070', '#27455a', shade), dawn);
-      g.globalAlpha = 1 - pa * 0.62;       // over the painted sea the swells are a moving glaze, not a repaint
+      g.globalAlpha = 1 - pa * 0.80;       // over the painted sea the swells are a thin moving glaze, not a repaint
       g.beginPath(); g.moveTo(0, H); g.lineTo(0, y);
       for (x = 0; x <= W; x += 12) g.lineTo(x, y + Math.sin(x * 0.021 * (1.4 - shade * 0.6) + t * sp + row * 1.7) * amp + Math.sin(x * 0.049 + t * sp * 1.6 + row) * amp * 0.45);
       g.lineTo(W, H); g.fill(); g.globalAlpha = 1;
       if (row % 2 === 0 && row > 1) {                   // foam on the crests
-        g.strokeStyle = 'rgba(200,222,232,' + (0.05 + 0.07 * shade) * (0.3 + 0.7 * storm) + ')'; g.lineWidth = 0.8; g.beginPath();
+        g.strokeStyle = 'rgba(214,230,236,' + (0.09 + 0.13 * shade) * (0.3 + 0.7 * storm) + ')'; g.lineWidth = 1.2 + shade * 1.4; g.lineCap = 'round'; g.beginPath();       // foam as short brush marks
         for (x = (row * 53) % 90; x < W; x += 90 + row * 3) { var fx = x + Math.sin(t * 0.6 + row) * 20, fy = y + Math.sin(fx * 0.021 * (1.4 - shade * 0.6) + t * sp + row * 1.7) * amp - 0.5; g.moveTo(fx, fy); g.lineTo(fx + 16 + row, fy + 0.6); }
         g.stroke();
       }
@@ -341,13 +341,16 @@
 
     // north channel: buoys and the reef that waits for a ferry without a lamp
     var bl = Math.sin(t * 2.2) > 0.2 ? 1 : 0.15, north = clamp(1 - south);
-    drawRocks(g, reef, clamp(0.5 * north * power + flash * fk * 0.5), dawn, t, storm * 0.6, false);
+    var soft = false && g.filter !== undefined;       // canvas blur costs too many frames at window size; the grain and the painted plate carry the look if (soft) g.filter = 'blur(0.7px)';       // painted, not vector: no knife edges on the rocks
+    drawRocks(g, reef, clamp(0.5 * north * power + flash * fk * 0.5), dawn, t, storm * 0.6, false); if (soft) g.filter = 'none';
     buoy(g, 178, 232, '#ff4d3d', bl, t, north * power); buoy(g, 262, 246, '#55f0a0', 1.15 - bl, t, north * power);
 
     // south gap
     var lit = clamp(south) * power;
+    if (soft) g.filter = 'blur(0.7px)';
     drawRocks(g, rocks[0], lit, dawn, t, storm, true);
     drawRocks(g, rocks[1], lit, dawn, t, storm, true);
+    if (soft) g.filter = 'none';
     g.fillStyle = mix('#05080b', '#8f8672', lit * 0.8 + dawn * 0.4); g.fillRect(724, 203, 2.6, 32); g.fillRect(719, 203, 12.6, 3.6);
     g.fillStyle = 'rgba(255,90,70,' + (0.25 + 0.6 * lit) + ')'; g.fillRect(721, 204, 2, 1.6);
 
@@ -464,7 +467,7 @@
       }
     }
     if (power < 1) { g.fillStyle = 'rgba(0,0,0,' + (1 - power) * 0.55 + ')'; g.fillRect(0, 0, W, H); }
-    var gr = grain(); if (gr) { g.globalAlpha = 0.5; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
+    var gr = grain(); if (gr) { g.globalAlpha = 0.72; g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
   }
   var grainPat = null, grainTried = false;
   function grain() {       // a small tile of soft speckle and short brush marks, made once

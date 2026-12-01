@@ -234,7 +234,7 @@
   // ---------- lines ----------
   function startLine(st, p) {
     Story.deliver(G.S, st);
-    if (p.say && Sound.hasVoice(p.id)) p.text = p.say;      // a teleprinter line that has since been voiced: caption what is said
+    if (p.tele || (p.say && Sound.hasVoice(p.id))) p.text = p.say || Story.sayOf(p.text);      // teleprinter lines read as sentences, not capitals
     var L = { st: st, id: p.id, text: p.text, t0: G.t, dur: Math.max(2, p.text.length * 0.06), started: false, spk: p.spk || st, who: p.who || null, tele: false };
     L.tele = !!p.tele && !Sound.hasVoice(p.id);     // lines without a voice file come by teleprinter
     L.read = L.tele && !!Sound.hasRead && Sound.hasRead(p.id) === true;       // ...and some of those are read back aloud by the set's operator voice
@@ -249,7 +249,7 @@
   function endLine() {
     var L = G.line; if (!L) return;
     G.line = null;
-    setSub(lineLabel(L), L.text);
+    setSub(lineLabel(L), L.text); if (L.tele) $('line').className = 'tele';
     Story.markHeard(G.S, L.st);
     syncDelays(); drainEvents(); hud();
   }
@@ -367,7 +367,7 @@
       Sound.theme(false); Sound.powerUp(); Sound.ambience(0.5); Sound.weather(1);
       var keep = { reduce: G.reduce, t: G.t, last: G.last };
       var appEl2 = $('app'); if (appEl2.classList) appEl2.classList.remove('ended'); G.txT = null;
-      G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq - 1.15; G.line = null; G.readyAt = { tob: G.t + 1.1 };   // a shade off frequency: your first act is to tune him in
+      G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq; G.line = null; G.readyAt = { tob: G.t + 0.7 };   // on the shore station from the first second: a voice, not static
       G.tuneHint = false; G.bf = {}; G.beatQ = []; G.beat = null; G.seekTo = null; G.lampMoved = false;
       var seen = false; try { seen = !!localStorage.getItem('marrow.coach'); } catch (e) {}
       G.coach = seen ? null : { done: [0, 0, 0, 0], key: '', endAt: 0 };
@@ -411,7 +411,7 @@
         Sound.setTuning(ls, 1 - ls * 0.92, 300 + Math.abs(G.pos - ST[G.line.st].freq) * 260);
         if (G.line.started) {
           var n = Math.floor(G.line.text.length * Math.min(1, (G.t - G.line.t0) / Math.max(0.5, G.line.dur - 0.4)));
-          if (ls > 0.3) $('line').textContent = G.line.text.slice(0, n);
+          if (ls > 0.3) { $('line').textContent = G.line.text.slice(0, n); var wantC = G.line.tele ? 'tele' : ''; if ($('line').className !== wantC) $('line').className = wantC; }
           var weak = ls < 0.86, wl = lineLabel(G.line) + (weak ? '  \u00b7  WEAK SIGNAL, FINE-TUNE THE DIAL' : '');
           if ($('who').textContent !== wl) $('who').textContent = wl;
         }
@@ -466,7 +466,7 @@
       }
     } else { Sound.setTuning(0, 0, 300); }
 
-    var sk = fit($('scene'), 960, 400); scene.setTransform(sk, 0, 0, sk, 0, 0);
+    var sk = fit($('scene'), 960, 400, 1440);   /* capped: a bigger window must not cost frames on a modest machine */ scene.setTransform(sk, 0, 0, sk, 0, 0);
     if (G.seekTo != null && !dragging) {
       var sd = G.seekTo - G.pos, sstep = dt * 34;
       if (Math.abs(sd) <= sstep) { G.pos = G.seekTo; G.seekTo = null; } else G.pos += (sd > 0 ? 1 : -1) * sstep;

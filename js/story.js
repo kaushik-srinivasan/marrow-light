@@ -629,7 +629,7 @@
     MAX2: MAX2, BAR_TICK: BAR_TICK, NELL_FROM: NELL_FROM, MOB_TICK: MOB_TICK, WHO: WHO, LOGS: LOGS, SIDE: SIDE, startAct2: startAct2, finalize2: finalize2, tone: tone, REACT: REACT,
     create: create, pending: pending, deliver: deliver, markHeard: markHeard,
     choices: choices, choose: choose, wait: wait, finalize: finalize, canStandDown: canStandDown,
-    tideOpen: tideOpen, allLines: allLines
+    tideOpen: tideOpen, allLines: allLines, sayOf: sayOf
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = Story;
   else root.Story = Story;
