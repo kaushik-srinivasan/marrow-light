@@ -48,7 +48,7 @@
   // ---------- vessels ----------
   var ships = {};
   function ship(k, x, y, s) { ships[k] = { x: x, y: y, s: s, a: 0, tx: x, ty: y, ts: s, ta: 1, tilt: 0, ttilt: 0 }; }
-  ship('hal', 250, HOR + 6, 0.5); ship('ada', 548, HOR + 12, 0.55); ship('nell', SOUTH_X, 229, 1);
+  ship('hal', 240, HOR + 8, 0.68); ship('ada', 548, HOR + 14, 0.75); ship('nell', SOUTH_X, 229, 1);
 
   function targets(S) {
     var h = ships.hal, a = ships.ada, n = ships.nell, f = S.final;
@@ -56,21 +56,21 @@
     h.ttilt = 0; h.ta = 1;
     if (hd === 'home') { h.tx = 420; h.ty = 430; h.ts = 2.6; h.ta = 0; }
     else if (hd === 'aground') { h.tx = 96; h.ty = 216; h.ts = 0.95; h.ttilt = -0.2; }
-    else if (hd === 'dawn') { h.tx = 262; h.ty = HOR + 4; h.ts = 0.42; }
+    else if (hd === 'dawn') { h.tx = 262; h.ty = HOR + 6; h.ts = 0.5; }
     else if (S.hal.mode === 'approach' || S.hal.mode === 'blind') {
       var p = clamp(1 - (S.hal.arrive - S.tick) / 2);
-      h.tx = 245 - 47 * p; h.ty = HOR + 12 + 60 * p; h.ts = 0.6 + 0.5 * p;
-    } else { h.tx = 250; h.ty = HOR + 6; h.ts = 0.5; }
+      h.tx = 240 - 52 * p; h.ty = HOR + 14 + 60 * p; h.ts = 0.75 + 0.45 * p;
+    } else { h.tx = 240; h.ty = HOR + 8; h.ts = 0.68; }
     var ad = S.ada.done || (f && f.ada);
     a.ta = 1; a.ttilt = 0;
     if (ad === 'home') { a.tx = 600; a.ty = 430; a.ts = 2.2; a.ta = 0; }
     else if (ad === 'ferry' || ad === 'lost') { a.ta = 0; a.ttilt = 0.5; a.ty = a.y + 0.2; }
     else if (S.ada.route === 'south') {
       var atGap = S.tick >= S.readyTick.ada;
-      a.tx = atGap ? SOUTH_X + 10 : 584; a.ty = atGap ? 250 : 252; a.ts = atGap ? 0.85 : 0.78;
-      if (S.ada.rescue) { a.tx = SOUTH_X + 2; a.ty = 254; a.ts = 0.9; }
-    } else if (S.ada.route === 'north') { a.tx = 430; a.ty = HOR + 14; a.ts = 0.6; a.ttilt = 0.07; }
-    else { a.tx = 548; a.ty = HOR + 12; a.ts = 0.55; }
+      a.tx = atGap ? SOUTH_X + 10 : 584; a.ty = atGap ? 252 : 254; a.ts = atGap ? 1.0 : 0.95;
+      if (S.ada.rescue) { a.tx = SOUTH_X + 2; a.ty = 256; a.ts = 1.05; }
+    } else if (S.ada.route === 'north') { a.tx = 430; a.ty = HOR + 16; a.ts = 0.8; a.ttilt = 0.07; }
+    else { a.tx = 548; a.ty = HOR + 14; a.ts = 0.75; }
     var nd = S.nell.done || (f && f.nell) || (S.nell.wrecked ? 'marker' : null);
     n.ta = nd ? 0 : (S.nell.found ? 1 : 0.35);
     if (nd === 'beach' || nd === 'drift') { n.tx = 700; n.ty = 380; }
@@ -250,11 +250,11 @@
     var A = S.a2, c = A.cases, got = A.life === 'found' ? A.target : null;
     if (dawn > 0.7) return;
     var showS = clamp(litS * 0.9 + fl), showN = clamp(litN * 0.9 + fl), bob = Math.sin(t * 1.6) * 2;
-    var buoyX = 380 + Math.min(1, S.tick / 6) * 215, dest = { marker: [706, 247], raft: [676, 268], mob: [buoyX - 14, 260], reef: [178, 250], petrel: [246, 222] };
+    var buoyX = 380 + Math.min(1, S.tick / 6) * 215, dest = { marker: [706, 247], raft: [690, 270], mob: [buoyX - 14, 260], reef: [178, 250], petrel: [246, 222] };
     if (c.raft && got !== 'raft') {                      // three people in a raft, seen only when something lights them
-      g.save(); g.translate(678 + Math.sin(t * 0.5) * 6, 262 + bob); g.globalAlpha = 0.10 + 0.9 * showS;
+      g.save(); g.translate(686 + Math.sin(t * 0.5) * 6, 264 + bob); g.globalAlpha = 0.10 + 0.9 * showS;
       var spR = sprite('s_raft', 0.2);
-      if (spR) { g.rotate(Math.sin(t * 1.3) * 0.07); g.globalAlpha = 0.2 + 0.8 * showS; var rw = 30, rh = rw * spR.h / spR.w; drawSprite(g, spR, -rw / 2, 5 - rh, rw, rh, showS); BOX.raft = { x0: 678 - 6 - rw / 2, x1: 678 + 6 + rw / 2, y0: 262 + 5 - rh, y1: 267, a: 1 }; g.restore(); g.save(); g.globalAlpha = 0; }
+      if (spR) { g.rotate(Math.sin(t * 1.3) * 0.07); g.globalAlpha = 0.2 + 0.8 * showS; var rw = 44, rh = rw * spR.h / spR.w; drawSprite(g, spR, -rw / 2, 6 - rh, rw, rh, showS); BOX.raft = { x0: 686 - 6 - rw / 2, x1: 686 + 6 + rw / 2, y0: 264 + 6 - rh, y1: 270, a: 1 }; g.restore(); g.save(); g.globalAlpha = 0; }
       g.fillStyle = mix('#0a0d10', '#d2552b', showS); g.beginPath(); g.ellipse(0, 0, 11, 3.6, 0, 0, TAU); g.fill();
       g.fillStyle = mix('#0a0d10', '#d8b79a', showS); for (var q = -1; q <= 1; q++) { g.beginPath(); g.arc(q * 5, -4.5, 1.8, 0, TAU); g.fill(); }
       g.restore();
@@ -262,7 +262,7 @@
     if (c.petrel && got !== 'petrel') {                  // a yacht standing into the reef
       g.save(); g.translate(236 + Math.sin(t * 0.4) * 4, 214 + bob * 0.7); g.rotate(Math.sin(t * 1.2) * 0.12); g.globalAlpha = 0.10 + 0.9 * showN;
       var spY = sprite('s_yacht', 0.2);
-      if (spY) { g.globalAlpha = 0.2 + 0.8 * showN; var yw = 36, yh = yw * spY.h / spY.w; drawSprite(g, spY, -yw / 2, 6 - yh, yw, yh, showN); BOX.yacht = { x0: 236 - 4 - yw / 2, x1: 236 + 4 + yw / 2, y0: 214 + 6 - yh, y1: 220, a: 1 }; g.globalAlpha = 0; }
+      if (spY) { g.globalAlpha = 0.2 + 0.8 * showN; var yw = 50, yh = yw * spY.h / spY.w; drawSprite(g, spY, -yw / 2, 7 - yh, yw, yh, showN); BOX.yacht = { x0: 236 - 4 - yw / 2, x1: 236 + 4 + yw / 2, y0: 214 + 7 - yh, y1: 221, a: 1 }; g.globalAlpha = 0; }
       g.fillStyle = mix('#080b0e', '#e9e2c9', showN); g.beginPath(); g.moveTo(0, -30); g.lineTo(13, -3); g.lineTo(0, -3); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-2, -24); g.lineTo(-10, -3); g.lineTo(-2, -3); g.closePath(); g.fill();
       g.fillStyle = mix('#080b0e', '#2f5f66', showN); g.beginPath(); g.moveTo(-14, -2); g.lineTo(16, -2); g.lineTo(11, 4); g.lineTo(-10, 4); g.closePath(); g.fill();
       g.restore();
@@ -285,7 +285,7 @@
     if (A.life === 'never') ta = 0.5;
     else if (A.life) { tx = 520; ty2 = SLIP_Y + 8; ta = 0; }
     else if (A.commit != null && dest[A.target]) { var p = clamp((S.tick - A.commit + 0.35) / 2); tx = 470 + (dest[A.target][0] - 470) * p; ty2 = SLIP_Y + (dest[A.target][1] - SLIP_Y) * p; }
-    if (Math.abs(tx - 320) < 48) tx = 320 + (tx < 320 ? -48 : 48); if (Math.abs(tx - 640) < 48) tx = 640 + (tx < 640 ? -48 : 48);       // a boat at rest is never cut in half by a window bar
+    if (Math.abs(tx - 320) < 60) tx = 320 + (tx < 320 ? -60 : 60); if (Math.abs(tx - 640) < 60) tx = 640 + (tx < 640 ? -60 : 60);       // a boat at rest is never cut in half by a window bar
     var kk = 1 - Math.exp(-v.dt * 0.5); if (Math.abs(tx - boat.x) > 2) boat.face = tx > boat.x ? 1 : -1;
     boat.x += (tx - boat.x) * kk; boat.y += (ty2 - boat.y) * kk; boat.a += (ta - boat.a) * (1 - Math.exp(-v.dt * 1.2));
     if (boat.a > 0.02) {
@@ -293,7 +293,7 @@
       g.save(); g.translate(boat.x, boat.y + Math.sin(t * 2.1) * 2.4 * sc); g.rotate(Math.sin(t * 1.9) * 0.09); g.scale(sc * boat.face, sc); g.globalAlpha = boat.a;
       if (moving) { g.fillStyle = 'rgba(225,240,246,0.5)'; g.beginPath(); g.ellipse(-24, 8, 14 + Math.sin(t * 6) * 3, 2.4, 0, 0, TAU); g.ellipse(20, 7, 7, 2.2, 0, 0, TAU); g.fill(); }
       var spL = sprite('s_lifeboat', 0.16);
-      if (spL) { var lw = 64, lh = lw * spL.h / spL.w; drawSprite(g, spL, -lw / 2, 3 - lh, lw, lh, 0.8); BOX.lifeboat = { x0: boat.x - lw / 2 * sc, x1: boat.x + lw / 2 * sc, y0: boat.y + (3 - lh) * sc, y1: boat.y + 3 * sc, a: boat.a }; }
+      if (spL) { var lw = 84, lh = lw * spL.h / spL.w; drawSprite(g, spL, -lw / 2, 3 - lh, lw, lh, 0.8); BOX.lifeboat = { x0: boat.x - lw / 2 * sc, x1: boat.x + lw / 2 * sc, y0: boat.y + (3 - lh) * sc, y1: boat.y + 3 * sc, a: boat.a }; }
       else {
         g.fillStyle = '#1f3d8a'; g.beginPath(); g.moveTo(-20, -2); g.lineTo(22, -5); g.lineTo(15, 8); g.lineTo(-16, 8); g.closePath(); g.fill();
         g.fillStyle = '#e2671f'; g.fillRect(-19, -4, 39, 3.4); g.fillStyle = '#e9e2c9'; g.fillRect(-9, -15, 15, 11); g.fillStyle = '#0c1220'; g.fillRect(-6, -12, 9, 4);

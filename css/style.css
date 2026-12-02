@@ -224,3 +224,8 @@ h2.show { opacity: 1; }
 /* round 16: the title painting says what it is, next to Gemini's own corner mark */
 #titlemark { position: fixed; right: 104px; bottom: 34px; font: 11px/1.3 ui-monospace, Consolas, monospace; letter-spacing: .05em; color: rgba(214,222,230,.72); background: rgba(3,6,9,.5); padding: 4px 8px; pointer-events: none; text-align: right; max-width: 60vw; }
 @media (max-width: 640px) { #titlemark { display: none; } }       /* the phone crop of the painting does not include the corner; the credits on the card say it */
+
+/* round 17: the radio log (last lines heard and said) fills the dock's spare band when fewer than two replies are showing */
+#ledger span.lg { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #8b9ca8; max-width: 100%; display: block; }
+#ledger span.lg.you { color: #c9b98f; } #ledger span.lg i { color: #aebcc6; }
+#ledger span.lg + b { margin-top: 6px; }

@@ -133,6 +133,8 @@
   }
 
   // ---------- the night so far: who is where, as far as the keeper knows ----------
+  function esc(x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function logLine(who, text, you) { G.heard = G.heard || []; text = String(text || ''); G.heard.push([who, text.length > 78 ? text.slice(0, 76).replace(/\s+\S*$/, '') + '\u2026' : text, you]); if (G.heard.length > 6) G.heard.shift(); }
   function ledger() {
     var el = $('ledger'); if (!el) return; var S = G.S, L = [], a, h, n;
     if (G.phase !== 'play') { if (el.innerHTML) el.innerHTML = ''; return; }
@@ -145,7 +147,9 @@
       for (k in A.cases) L.push([NAME[k], (A.life === 'found' && A.target === k) ? 'the lifeboat has them' : WHERE[k], (A.life === 'found' && A.target === k) ? 'ok' : '']);
       L.push(['LIFEBOAT', A.life === 'never' ? 'bar shut: cannot launch' : A.life === 'found' ? 'home' : A.life === 'empty' ? 'home, empty' : A.commit != null ? 'out, steering for your flashes' : A.target ? 'waiting for GO' : 'one run, waiting for a name', A.life === 'never' || A.life === 'empty' ? 'bad' : '']);
     }
-    var html = L.length ? '<b>THE NIGHT SO FAR</b>' + L.map(function (r) { return '<span class="' + r[2] + '"><i>' + r[0] + '</i> ' + r[1] + '</span>'; }).join('') : '';
+    var logHtml = '', nCh = ($('choices').children || []).length, H = G.heard || [];
+    if (nCh < 2 && H.length) logHtml = '<b>RADIO LOG</b>' + H.slice(-3).map(function (r) { return '<span class="lg' + (r[2] ? ' you' : '') + '"><i>' + esc(r[0]) + '</i> ' + esc(r[1]) + '</span>'; }).join('');
+    var html = L.length ? logHtml + '<b>THE NIGHT SO FAR</b>' + L.map(function (r) { return '<span class="' + r[2] + '"><i>' + r[0] + '</i> ' + r[1] + '</span>'; }).join('') : '';
     if (el.innerHTML !== html) el.innerHTML = html;
   }
 
@@ -197,6 +201,7 @@
       if (!told) { if ($('talk').classList) $('talk').classList.add('hint'); toast('You can answer OUT LOUD: hold V (or the blue button) and say one of the replies; its key words are enough. Said fast, or claiming something untrue about the lamp, it is taken that way.', ''); }
     }
     // on short screens the replies can land below the fold: bring them into view
+    ledger();
     var lastB = $('choices').lastChild;
     if (lastB && lastB.getBoundingClientRect && lastB.scrollIntoView && lastB.getBoundingClientRect().bottom > window.innerHeight - 4) lastB.scrollIntoView({ block: 'end', behavior: 'smooth' });
   }
@@ -205,9 +210,9 @@
     if (!Story.choose(G.S, st, i)) return;
     Sound.transmit(); G.txT = G.t;
     clearChoices();
-    setSub('YOU · MARROW LIGHT', '“' + text + '”', 'you');
+    setSub('YOU · MARROW LIGHT', '“' + text + '”', 'you'); logLine('YOU', text, true);
     syncDelays();
-    G.readyAt[st] = Math.max(G.readyAt[st] || 0, G.t + 1.5);
+    G.readyAt[st] = Math.max(G.readyAt[st] || 0, G.t + 1.0);
     G.lastWord = st;
     drainEvents(); hud();
     var sp = $('pips').children && $('pips').children[maxTx() - G.S.tick]; if (sp && sp.classList) sp.classList.add('spent');
@@ -297,6 +302,7 @@
     var L = G.line; if (!L) return;
     G.line = null;
     setSub(lineLabel(L), L.text); if (L.tele) $('line').className = 'tele'; fitLine(true);
+    logLine(String(lineLabel(L)).split('\u00b7')[0].trim(), L.text, false);
     Story.markHeard(G.S, L.st);
     syncDelays(); drainEvents(); hud();
   }
@@ -320,7 +326,7 @@
   function startAct2(skipped) {
     var F = Story.finalize(G.S); if (!skipped) remember('marrow.endings', F.key);
     Story.startAct2(G.S);
-    G.phase = 'play'; G.line = null; G.lastWord = null; G.txT = null; G.shownIdle = null; G.readyAt = { tob: G.t + 3.2 }; G.lockT = 0;
+    G.phase = 'play'; G.line = null; G.lastWord = null; G.txT = null; G.shownIdle = null; G.readyAt = { tob: G.t + 2.2 }; G.lockT = 0;
     G.power = 0.8; G.act2T = G.t;
     Sound.powerUp(); Sound.generator(-1); Sound.ambience(0.5);
     clearChoices(); $('toast').innerHTML = '';
@@ -416,7 +422,7 @@
       var keep = { reduce: G.reduce, t: G.t, last: G.last };
       var appEl2 = $('app'); if (appEl2.classList) appEl2.classList.remove('ended'); G.txT = null;
       G.S = Story.create(); G.phase = 'play'; G.pos = ST.tob.freq; G.line = null; G.readyAt = { tob: G.t + 0.7 };   // on the shore station from the first second: a voice, not static
-      G.tuneHint = false; G.bf = {}; G.beatQ = []; G.beat = null; G.seekTo = null; G.lampMoved = false;
+      G.heard = []; G.tuneHint = false; G.bf = {}; G.beatQ = []; G.beat = null; G.seekTo = null; G.lampMoved = false;
       var seen = false; try { seen = !!localStorage.getItem('marrow.coach'); } catch (e) {}
       G.coach = seen ? null : { done: [0, 0, 0, 0], key: '', endAt: 0 };
       Scene.preload();

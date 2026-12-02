@@ -450,8 +450,8 @@
   }
 
   function teleCases(S) {
-    return 'TELEPRINTER FROM SHORE. THE CRANK SET HAS SEVEN TRANSMISSIONS IN IT. THE LAMP FLASHES NORTH OR SOUTH, AND BOATS STEER FOR THE FLASH. '
-      + 'THE LIFEBOAT IS ON 2182. THE HARBOUR BAR SHUTS AFTER THE FIFTH. IN THE WATER TONIGHT: ' + liveCases(S).map(function (k) { return CASE_NAME[k]; }).join('. ') + '. SHE CAN GO ONCE.';
+    return 'TELEPRINTER FROM SHORE. SEVEN TRANSMISSIONS ON THE CRANK. THE LAMP ONLY FLASHES, AND BOATS STEER FOR THE FLASH. '
+      + 'THE LIFEBOAT IS ON 2182 AND CAN GO ONCE. THE BAR SHUTS AFTER THE FIFTH. IN THE WATER: ' + liveCases(S).map(function (k) { return CASE_NAME[k]; }).join('. ') + '.';
   }
 
   function valeChoices(S) { return [
@@ -478,13 +478,13 @@
     t2_menu: { st: 'tob', text: null, choices: tob2Menu },
     n2_set: { st: 'tob', spk: 'nell', who: 'nellshore', text: "I know where things go. I was a thing. The water took me round the point and straight at the Gap, pulling south the whole time. Anything that goes in off the north reef comes past the Gap. I'd bet my other oar.",
       onDeliver: function (S) { S.a2.datum = 'good'; }, auto: 't2_menu' },
-    t2_set: { st: 'tob', tele: true, text: 'SOUTH ON THE EBB, MOST NIGHTS. MOST. I WOULD NOT BET A LIFE ON MOST. THE ONE WHO WOULD KNOW FOR CERTAIN HAS BEEN IN THAT WATER TONIGHT, AND SHE IS NOT HERE WITH ME.', auto: 't2_menu' },
-    t2_log: { st: 'tob', tele: true, text: 'NEAR DAWN. THE HARBOUR BOARD READS THIS LOG BEFORE BREAKFAST AND DECIDES WHO KEEPS A TICKET. I WILL WRITE WHAT YOU TELL ME TO WRITE.', auto: 't2_ask' },
+    t2_set: { st: 'tob', tele: true, text: 'SOUTH ON THE EBB, MOST NIGHTS. I WOULD NOT BET A LIFE ON MOST. THE ONE WHO KNOWS FOR CERTAIN HAS BEEN IN THAT WATER TONIGHT.', auto: 't2_menu' },
+    t2_log: { st: 'tob', tele: true, text: 'NEAR DAWN. THE HARBOUR BOARD READS THIS LOG AND DECIDES WHO KEEPS A TICKET. I WRITE WHAT YOU TELL ME.', auto: 't2_ask' },
     t2_ask: { st: 'tob', route: function (S) { var A = S.a2; return (A.valeAsk && !A.logVale) ? 't2_vale' : (A.adaAsk && !A.logAda) ? 't2_ada' : 't2_close'; } },
     t2_vale: { st: 'tob', route: function (S) { return S.a2.F.hal === 'aground' ? 't2_vale_reef' : 't2_vale_buoy'; } },
-    t2_vale_reef: { st: 'tob', tele: true, text: "CAPTAIN VALE SENDS THIS BY HAND: 'KEEPER. IF THE LOG SAYS I CAME IN AGAINST YOUR LAMP, I DO NOT SAIL AGAIN. I AM SIXTY-ONE. I ASK ONCE, AND I WILL NOT HOLD YOUR ANSWER AGAINST YOU.'", choices: valeChoices },
-    t2_vale_buoy: { st: 'tob', tele: true, text: "CAPTAIN VALE SENDS THIS BY HAND: 'KEEPER. I TOUCHED THE REEF BUOY COMING IN, BEFORE YOUR LAMP CAME ROUND. IF THAT IS IN THE LOG, I DO NOT SAIL AGAIN. I AM SIXTY-ONE. I ASK ONCE, AND I WILL NOT HOLD YOUR ANSWER AGAINST YOU.'", choices: valeChoices },
-    t2_ada: { st: 'tob', tele: true, text: "AND ADA QUILL, ON THE HARBOUR TELEPHONE: 'IF THE LOG SAYS THE LIGHTHOUSE SENT ME THROUGH THE GAP, THE INSURERS HANG IT ON YOU AND THE BOARD PULLS YOUR POST. IF IT SAYS I CHOSE IT, THEY PULL MY TICKET INSTEAD. I HAVE A TICKET. YOU HAVE NOTHING YET. LET IT BE ME.'",
+    t2_vale_reef: { st: 'tob', tele: true, text: "CAPTAIN VALE, BY HAND: 'IF THE LOG SAYS I CAME IN AGAINST YOUR LAMP, I DO NOT SAIL AGAIN. I AM SIXTY-ONE. I ASK ONCE.'", choices: valeChoices },
+    t2_vale_buoy: { st: 'tob', tele: true, text: "CAPTAIN VALE, BY HAND: 'I TOUCHED THE REEF BUOY BEFORE YOUR LAMP CAME ROUND. IF THAT IS IN THE LOG, I DO NOT SAIL AGAIN. I AM SIXTY-ONE. I ASK ONCE.'", choices: valeChoices },
+    t2_ada: { st: 'tob', tele: true, text: "ADA QUILL, BY TELEPHONE: 'IF THE LOG SAYS THE LIGHTHOUSE SENT ME THROUGH THE GAP, THE BOARD PULLS YOUR POST. IF IT SAYS I CHOSE IT, THEY PULL MY TICKET. I HAVE A TICKET. YOU HAVE NOTHING YET. LET IT BE ME.'",
       choices: function () { return [
         { t: 'I gave the order. That is what it will say.', free: true, fx: function (S) { S.a2.logAda = 'mine'; go(S, 'tob', 't2_ask'); } },
         { t: 'Thank you, Ada. It will say you chose it.', free: true, fx: function (S) { S.a2.logAda = 'hers'; go(S, 'tob', 't2_ask'); } }
@@ -494,36 +494,36 @@
     // THE LIFEBOAT
     m_call: { st: 'life', tele: true, say: 'Lifeboat to Marrow Light. Coxswain Oduya. I have fuel for one run, and forty minutes before the bar closes behind me. Tell me who is in the water. And do not tell me everyone.', text: 'LIFEBOAT TO MARROW LIGHT. COXSWAIN ODUYA. I HAVE FUEL FOR ONE RUN AND FORTY MINUTES BEFORE THE BAR CLOSES BEHIND ME. TELL ME WHO IS IN THE WATER, AND DO NOT TELL ME EVERYONE.', auto: 'm_menu' },
     m_menu: { st: 'life', text: null, choices: lifeMenu },
-    m_raft: { st: 'life', tele: true, text: 'A RAFT MOVES. WHERE SHE WENT DOWN IS NO USE TO ME WITHOUT THE SET OF THE WATER. IF YOU DO NOT KNOW IT, FIND SOMEONE WHO HAS BEEN IN IT TONIGHT. THEN FLASH THE SIDE SHE WILL BE ON, AND SAY GO.', auto: 'm_menu' },
-    m_reef: { st: 'life', tele: true, text: 'A FERRY ON A REEF IS NOT SINKING. IT IS SITTING. THIRTY-ONE COLD PEOPLE, ALIVE. I CAN TAKE THEM OFF, AND IT USES THE WHOLE RUN. BE SURE NOBODY ELSE IS COUNTING ON IT. FLASH NORTH AND SAY GO.', auto: 'm_menu' },
-    m_marker: { st: 'life', tele: true, text: 'A CHILD. ON THE SOUTH MARKER. FLASH SOUTH AND KEEP FLASHING. I AM NOT LOOKING FOR A POST IN THE DARK. I AM LOOKING FOR YOUR LIGHT. SAY GO.', auto: 'm_menu' },
-    m_mob: { st: 'life', tele: true, text: 'ONE MAN IN THIS WATER HAS PERHAPS FIFTEEN MINUTES. I NEED WHERE, WHEN, AND THE SET. HIS CAPTAIN KNOWS TWO OF THOSE. FIND THE THIRD. THEN FLASH THE SIDE HE WILL BE ON, AND SAY GO.', auto: 'm_menu' },
-    m_petrel: { st: 'life', tele: true, text: "A YACHT FOLLOWING A FERRY'S LIGHTS. OF COURSE. FLASH NORTH AND HOLD IT: THEY STEER BY THE ONLY THING THEY CAN SEE. SAY GO AND I WILL FETCH THEM OFF.", auto: 'm_menu' },
-    m_go_good: { st: 'life', tele: true, text: 'THAT IS A POSITION I CAN STEER FOR. LIFEBOAT IS COMMITTED. KEEP THAT LAMP DOING EXACTLY WHAT IT IS DOING.', auto: 'm_out' },
+    m_raft: { st: 'life', tele: true, text: 'A RAFT MOVES. I NEED THE SET OF THE WATER. FIND SOMEONE WHO HAS BEEN IN IT TONIGHT. THEN FLASH THE SIDE SHE WILL BE ON, AND SAY GO.', auto: 'm_menu' },
+    m_reef: { st: 'life', tele: true, text: 'A FERRY ON A REEF IS SITTING, NOT SINKING. THIRTY-ONE COLD PEOPLE, ALIVE. TAKING THEM OFF USES THE WHOLE RUN. FLASH NORTH AND SAY GO.', auto: 'm_menu' },
+    m_marker: { st: 'life', tele: true, text: 'A CHILD ON THE SOUTH MARKER. FLASH SOUTH AND KEEP FLASHING. I STEER FOR YOUR LIGHT, NOT A POST IN THE DARK. SAY GO.', auto: 'm_menu' },
+    m_mob: { st: 'life', tele: true, text: 'ONE MAN IN THIS WATER HAS FIFTEEN MINUTES. HIS CAPTAIN KNOWS WHERE AND WHEN. FIND THE SET. THEN FLASH THE SIDE HE WILL BE ON, AND SAY GO.', auto: 'm_menu' },
+    m_petrel: { st: 'life', tele: true, text: "A YACHT FOLLOWING A FERRY'S LIGHTS. OF COURSE. FLASH NORTH AND HOLD IT: THEY STEER BY IT. SAY GO AND I WILL FETCH THEM.", auto: 'm_menu' },
+    m_go_good: { st: 'life', tele: true, text: 'A POSITION I CAN STEER FOR. LIFEBOAT IS COMMITTED. KEEP THAT LAMP EXACTLY AS IT IS.', auto: 'm_out' },
     m_go_blind: { st: 'life', tele: true, text: 'THAT IS A GUESS. I WILL GO AND LOOK AT YOUR GUESS, KEEPER. PRAY IT IS A GOOD ONE.', auto: 'm_out' },
     m_out: { st: 'life', text: null },
     m_found: { st: 'life', tele: true, say: 'Lifeboat has them! Cold, sick, and extremely talkative. Coming home.', text: 'LIFEBOAT HAS THEM. COLD, SICK AND EXTREMELY TALKATIVE. COMING HOME.' },
     m_found_nell: { st: 'life', text: 'Lifeboat has her. One small girl, one dead torch, still giving orders. Coming home.' },
-    m_notfound: { st: 'life', tele: true, text: 'LIFEBOAT IS WHERE YOUR LIGHT SENT ME. THERE IS NOTHING HERE BUT WATER. I HAVE TO TURN FOR THE BAR.' },
-    m_bar: { st: 'life', tele: true, text: 'MARROW LIGHT, THE BAR IS SHUTTING. I CANNOT LAUNCH INTO THAT NOW. WHOEVER IS OUT THERE HAS THE NIGHT TO GET THROUGH. I AM SORRY.' },
+    m_notfound: { st: 'life', tele: true, text: 'LIFEBOAT IS WHERE YOUR LIGHT SENT ME. NOTHING HERE BUT WATER. TURNING FOR THE BAR.' },
+    m_bar: { st: 'life', tele: true, text: 'MARROW LIGHT, THE BAR IS SHUTTING. I CANNOT LAUNCH NOW. WHOEVER IS OUT THERE HAS THE NIGHT TO GET THROUGH. I AM SORRY.' },
 
     // HALCYON: aground, or afloat with a man in the water
-    v2_call: { st: 'hal', tele: true, text: 'HALCYON TO MARROW LIGHT. FAST ON THE NORTH REEF, LISTING FOUR DEGREES, PUMPS HOLDING. NO CASUALTIES. I SAY AGAIN, NO CASUALTIES. I WOULD BE OBLIGED IF THE LIFEBOAT CAME TO US FIRST. I HAVE THIRTY-ONE REASONS.',
+    v2_call: { st: 'hal', tele: true, text: 'HALCYON TO MARROW LIGHT. FAST ON THE NORTH REEF, PUMPS HOLDING. NO CASUALTIES. I SAY AGAIN, NO CASUALTIES. SEND THE LIFEBOAT TO US FIRST. I HAVE THIRTY-ONE REASONS.',
       auto: 'p_bryn', autoDelay: 2, autoWait: 1, idle: "Halcyon's key has gone quiet. Someone else aboard is trying a handset." },
-    p_bryn: { st: 'hal', tele: true, spk: 'unknown', who: 'purser', text: 'LIGHTHOUSE, THIS IS BRYN, THE PURSER. HE WILL NOT SAY IT. THERE IS WATER IN THE FORWARD HOLD. THE WATERTIGHT DOOR IS SHUT WITH TWO CREW BEHIND IT, PUMPING. HALLAM AND DEE. HE TOLD US NOT TO TELL YOU.',
+    p_bryn: { st: 'hal', tele: true, spk: 'unknown', who: 'purser', text: 'LIGHTHOUSE, THIS IS BRYN, THE PURSER. HE WILL NOT SAY IT. THE FORWARD HOLD IS FLOODING. TWO CREW ARE SHUT BEHIND THE WATERTIGHT DOOR, PUMPING. HALLAM AND DEE.',
       onDeliver: function (S) { S.a2.purser = true; },
       choices: function (S) { return S.a2.truth ? [] : [{ t: 'Captain. Tell me about the forward hold.', fx: function (S) { S.a2.truth = true; go(S, 'hal', 'v2_truth'); } }]; } },
-    v2_truth: { st: 'hal', tele: true, text: '...TWO MEN. THEY VOLUNTEERED. THE DOOR HOLDS AS LONG AS THEY PUMP. IF THE LIFEBOAT COMES HERE FIRST, THEY WALK OUT. IF SHE GOES ELSEWHERE, THEY PUMP UNTIL DAWN AND I STAND AT THAT DOOR AND COUNT. THAT IS THE WHOLE TRUTH. DO WITH IT WHAT A KEEPER DOES.' },
-    v2_mob: { st: 'hal', tele: true, text: 'HALCYON TO MARROW LIGHT. PASSENGER OVERBOARD. MR OKAFOR, SIXTY, WENT OVER THE PORT RAIL WHILE WE LAY OFF WAITING ON YOUR LAMP, HALF A MILE NORTH OF YOUR TOWER. THERE IS A LIT LIFEBUOY IN THE WATER. I DO NOT HAVE HIM.',
+    v2_truth: { st: 'hal', tele: true, text: '...TWO MEN. THEY VOLUNTEERED. THE DOOR HOLDS WHILE THEY PUMP. IF THE LIFEBOAT COMES HERE FIRST, THEY WALK OUT. IF NOT, THEY PUMP UNTIL DAWN AND I STAND AT THAT DOOR AND COUNT. THAT IS THE WHOLE TRUTH.' },
+    v2_mob: { st: 'hal', tele: true, text: 'HALCYON TO MARROW LIGHT. PASSENGER OVERBOARD. MR OKAFOR, SIXTY, WENT OVER THE RAIL WHILE WE WAITED ON YOUR LAMP, HALF A MILE NORTH OF YOU. A LIT LIFEBUOY IS IN THE WATER. I DO NOT HAVE HIM.',
       choices: function (S) { return S.used.v2_set ? [] : [{ t: 'Which way is the water setting, Captain?', fx: function (S) { S.used.v2_set = 1; go(S, 'hal', 'v2_set'); } }]; } },
     v2_set: { st: 'hal', tele: true, text: 'SOUTH. PROBABLY. I CROSS THIS WATER, KEEPER. I DO NOT STUDY IT. ASK SOMEONE WHO HAS BEEN IN IT.' },
 
     // WREN'S LUCK: tied up and willing, or three people in a raft
     a2_afloat: { st: 'ada', route: function (S) { return S.a2.F.nell === 'ada' ? 'a2_afloat_hat' : 'a2_afloat_dry'; } },
-    a2_afloat_hat: { st: 'ada', tele: true, text: "WREN'S LUCK, TIED UP AND STILL LEAKING. DRY CREW, ONE WET CHILD'S HAT, AND ONE GOOD ENGINE LEFT. WHAT DO YOU NEED?", choices: adaSearchChoices },
-    a2_afloat_dry: { st: 'ada', tele: true, text: "WREN'S LUCK, TIED UP AND STILL LEAKING. DRY CREW, AND ONE GOOD ENGINE LEFT. WHAT DO YOU NEED?", choices: adaSearchChoices },
+    a2_afloat_hat: { st: 'ada', tele: true, text: "WREN'S LUCK, TIED UP, STILL LEAKING. DRY CREW, ONE WET CHILD'S HAT, ONE GOOD ENGINE. WHAT DO YOU NEED?", choices: adaSearchChoices },
+    a2_afloat_dry: { st: 'ada', tele: true, text: "WREN'S LUCK, TIED UP, STILL LEAKING. DRY CREW, ONE GOOD ENGINE. WHAT DO YOU NEED?", choices: adaSearchChoices },
     a2_search: { st: 'ada', tele: true, text: 'ON ONE ENGINE, IN THAT? ...KIT IS ALREADY CASTING OFF. FLASH ME SOMETHING TO STEER BY.' },
-    a2_raft: { st: 'ada', tele: true, spk: 'ada', who: 'raft', text: 'RAFT. THREE OF US. KIT HAS A BROKEN WRIST AND A FILTHY MOUTH, SO HE IS FINE. WE SEE YOUR LAMP WHEN IT FLASHES AND NOTHING ELSE. KEEP FLASHING. IT IS THE ONLY THING OUT HERE ON OUR SIDE.' },
+    a2_raft: { st: 'ada', tele: true, spk: 'ada', who: 'raft', text: 'RAFT. THREE OF US. KIT HAS A BROKEN WRIST AND A FILTHY MOUTH, SO HE IS FINE. WE SEE YOUR LAMP WHEN IT FLASHES AND NOTHING ELSE. KEEP FLASHING.' },
 
     // THE WEAK BAND: Nell on the marker, or a yacht that followed the wrong lights
     n3_call: { st: 'nell', who: 'nell', text: "Hello? ...I'm on the post. The one with the red top. I climbed it. The boat went. I've still got the torch but it's going yellow. Is anyone there this time?",
@@ -533,7 +533,7 @@
       ]; } },
     n3_ok: { st: 'nell', who: 'nell', text: "Okay. I'll watch. Don't go away again." },
     n3_wait: { st: 'nell', who: 'nell', text: "...Okay. I'm good at holding on. I've been doing it all night." },
-    y_call: { st: 'nell', tele: true, spk: 'unknown', who: 'petrel', text: 'YACHT PETREL TO THE LIGHTHOUSE. WE WERE FOLLOWING THE FERRY IN AND YOUR LIGHT WENT AWAY. THERE IS A NOISE AHEAD OF US. A SORT OF ROARING. IS THAT NORMAL?',
+    y_call: { st: 'nell', tele: true, spk: 'unknown', who: 'petrel', text: 'YACHT PETREL TO THE LIGHTHOUSE. WE FOLLOWED THE FERRY IN AND YOUR LIGHT WENT AWAY. THERE IS A ROARING AHEAD OF US. IS THAT NORMAL?',
       choices: function (S) { return S.a2.petrel ? [] : [
         { t: 'Petrel, turn round now. Steer for the flashing light and nothing else.', fx: function (S) { S.a2.petrel = 'warned'; go(S, 'nell', 'y_turn'); } },
         { t: 'Petrel, stop where you are. The lifeboat will come to you.', fx: function (S) { S.a2.petrel = 'stopped'; go(S, 'nell', 'y_stop'); } }
