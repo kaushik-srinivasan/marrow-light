@@ -119,8 +119,8 @@
   function drawHalcyon(g, o, t, lit, dawn) {
     if (o.a < 0.01) return;
     g.save();
-    g.translate(o.x, o.y + Math.sin(t * 1.1 + 1) * 2.4 * o.s);
-    g.rotate(o.tilt + Math.sin(t * 0.8) * 0.03); g.scale(o.s, o.s); g.globalAlpha = o.a;
+    g.translate(o.x + Math.sin(t * 0.45) * 2.2, o.y + Math.sin(t * 1.1 + 1) * 4.2 * o.s);
+    g.rotate(o.tilt + Math.sin(t * 0.8) * 0.055 + Math.sin(t * 1.7 + 1) * 0.015); g.scale(o.s, o.s); g.globalAlpha = o.a;
     var spf = sprite('s_ferry', 0.34);
     if (spf) {       // the painted ferry: wake in code, hull and lights from the painting
       g.fillStyle = 'rgba(210,228,236,' + (0.25 + 0.35 * lit) + ')';
@@ -158,8 +158,8 @@
   function drawTrawler(g, o, t, lit, dawn) {
     if (o.a < 0.01) return;
     g.save();
-    g.translate(o.x, o.y + Math.sin(t * 1.5 + 4) * 2.8 * o.s);
-    g.rotate(o.tilt + Math.sin(t * 1.1 + 2) * 0.06); g.scale(o.s, o.s); g.globalAlpha = o.a;
+    g.translate(o.x + Math.sin(t * 0.6 + 2) * 2.6, o.y + Math.sin(t * 1.5 + 4) * 5.0 * o.s);
+    g.rotate(o.tilt + Math.sin(t * 1.1 + 2) * 0.11 + Math.sin(t * 2.3) * 0.025); g.scale(o.s, o.s); g.globalAlpha = o.a;
     var spt = sprite('s_trawler', 0.34);
     if (spt) {
       g.fillStyle = 'rgba(210,228,236,' + (0.2 + 0.4 * lit) + ')'; g.beginPath(); g.ellipse(30, 9, 8 + Math.sin(t * 5) * 2, 2.2, 0, 0, TAU); g.ellipse(-30, 9, 9, 1.8, 0, 0, TAU); g.fill();
@@ -387,25 +387,34 @@
     }
     if (dawn > 0.2) { for (k = 0; k < 16; k++) { g.fillStyle = 'rgba(255,214,150,' + (0.28 * dawn * (1 - k / 16)) + ')'; var gw = 40 - k * 1.6 + Math.sin(t * 2 + k) * 8; g.fillRect(560 - gw / 2 + Math.sin(t + k * 1.3) * 5, HOR + 5 + k * 7, gw, 1.4); } }
 
+    // the sweep: every eight seconds a pale band crosses the sea from north to south
+    var swx = -160 + ((t / 8) % 1) * 1280, swk = (v.reduceFlash ? 0.5 : 1) * power * (1 - dawn);
+    function sw(x) { var d = (x - swx) / 120; return Math.exp(-d * d) * 0.6 * swk; }
+    if (swk > 0.03) {
+      var sg = g.createLinearGradient(swx - 150, 0, swx + 150, 0); sg.addColorStop(0, 'rgba(255,240,200,0)'); sg.addColorStop(0.5, 'rgba(255,240,200,' + 0.085 * swk + ')'); sg.addColorStop(1, 'rgba(255,240,200,0)');
+      g.save(); g.globalCompositeOperation = 'lighter'; g.fillStyle = sg; g.beginPath(); g.moveTo(swx - 150, HOR); g.lineTo(swx + 150, HOR); g.lineTo(swx + 260, H); g.lineTo(swx - 260, H); g.closePath(); g.fill();
+      for (k = 0; k < 16; k++) { var cx2 = swx + Math.sin(k * 7.7) * 130, cy2 = HOR + 14 + ((k * 37) % 150); g.fillStyle = 'rgba(255,246,214,' + 0.16 * swk * (0.5 + 0.5 * Math.sin(t * 5 + k)) + ')'; g.fillRect(cx2, cy2, 10 + (k % 3) * 5, 1); }
+      g.restore();
+    }
     // north channel: buoys and the reef that waits for a ferry without a lamp
     var bl = Math.sin(t * 2.2) > 0.2 ? 1 : 0.15, north = clamp(1 - south);
     var soft = false && g.filter !== undefined;       // canvas blur costs too many frames at window size; the grain and the painted plate carry the look if (soft) g.filter = 'blur(0.7px)';       // painted, not vector: no knife edges on the rocks
-    drawRocks(g, reef, clamp(0.5 * north * power + flash * fk * 0.5), dawn, t, storm * 0.6, false); if (soft) g.filter = 'none';
+    drawRocks(g, reef, clamp(0.5 * north * power + flash * fk * 0.7 + sw(90)), dawn, t, storm * 0.6, false); if (soft) g.filter = 'none';
     buoy(g, 178, 232, '#ff4d3d', bl, t, north * power); buoy(g, 262, 246, '#55f0a0', 1.15 - bl, t, north * power);
 
     // south gap
     var lit = clamp(south) * power;
     if (soft) g.filter = 'blur(0.7px)';
-    drawRocks(g, rocks[0], lit, dawn, t, storm, true);
-    drawRocks(g, rocks[1], lit, dawn, t, storm, true);
+    drawRocks(g, rocks[0], clamp(lit + flash * fk * 0.7 + sw(660)), dawn, t, storm, true);
+    drawRocks(g, rocks[1], clamp(lit + flash * fk * 0.7 + sw(845)), dawn, t, storm, true);
     if (soft) g.filter = 'none';
     g.fillStyle = mix('#05080b', '#8f8672', lit * 0.8 + dawn * 0.4); g.fillRect(724, 203, 2.6, 32); g.fillRect(719, 203, 12.6, 3.6);
     g.fillStyle = 'rgba(255,90,70,' + (0.25 + 0.6 * lit) + ')'; g.fillRect(721, 204, 2, 1.6);
 
     // vessels
     var reveal = flash * fk * 0.85;                    // lightning shows you what the dark was hiding
-    drawHalcyon(g, ships.hal, t, clamp(north * 0.55 * power + dawn * 0.6 + reveal), dawn);
-    drawTrawler(g, ships.ada, t, clamp(lit * 0.9 * clamp(1 - Math.abs(ships.ada.x - SOUTH_X) / 170) + north * 0.5 * power * clamp(1 - Math.abs(ships.ada.x - NORTH_X) / 260)) + dawn * 0.6 + reveal, dawn);
+    drawHalcyon(g, ships.hal, t, clamp(north * 0.55 * power + dawn * 0.6 + reveal + sw(ships.hal.x)), dawn);
+    drawTrawler(g, ships.ada, t, clamp(lit * 0.9 * clamp(1 - Math.abs(ships.ada.x - SOUTH_X) / 170) + north * 0.5 * power * clamp(1 - Math.abs(ships.ada.x - NORTH_X) / 260)) + dawn * 0.6 + reveal + sw(ships.ada.x), dawn);
     if (S.hal.done === 'aground' && dawn < 0.5) {       // distress flare
       var fl2 = (t * 0.33) % 1, fxx = ships.hal.x + 10, fyy = ships.hal.y - 28 - fl2 * 110 + fl2 * fl2 * 30;
       var fh = g.createRadialGradient(fxx, fyy, 0, fxx, fyy, 26); fh.addColorStop(0, 'rgba(255,80,60,' + (1 - fl2) + ')'); fh.addColorStop(1, 'rgba(255,80,60,0)');
@@ -453,7 +462,7 @@
       var pr = 96 + 64 * fuel, pool = g.createRadialGradient(bx, by + 8, 4, bx, by + 8, pr);
       pool.addColorStop(0, 'rgba(255,238,185,' + 0.34 * beamA + ')'); pool.addColorStop(1, 'rgba(255,238,185,0)');
       g.fillStyle = pool; g.beginPath(); g.ellipse(bx, by + 8, pr, pr * 0.25, 0, 0, TAU); g.fill();
-      for (k = 0; k < 22; k++) { var px = bx + Math.sin(k * 12.9) * 120, py = by + 2 + ((k * 7.3) % 30); g.fillStyle = 'rgba(255,246,214,' + (0.20 * beamA * (0.5 + 0.5 * Math.sin(t * 4.1 + k * 2.3))) + ')'; g.fillRect(px + Math.sin(t * 1.2 + k) * 4, py, 9 + (k % 4) * 3, 0.9); }
+      for (k = 0; k < 40; k++) { var px = bx + Math.sin(k * 12.9) * (pr * 0.8), py = by - 4 + ((k * 7.3) % 40); g.fillStyle = 'rgba(255,246,214,' + (0.20 * beamA * (0.5 + 0.5 * Math.sin(t * 4.1 + k * 2.3))) + ')'; g.fillRect(px + Math.sin(t * 1.2 + k) * 4, py, 9 + (k % 4) * 3, 0.9); }
       g.restore();
     }
 
@@ -461,8 +470,8 @@
     if (storm > 0.05) {
       var slope = (bx - 480) / (by + 60 + 60);
       for (var pass = 0; pass < 2; pass++) {
-        g.strokeStyle = pass ? 'rgba(255,240,205,' + 0.5 * storm * beamA + ')' : 'rgba(170,200,222,' + 0.22 * storm + ')';
-        g.lineWidth = pass ? 1.1 : 0.9; g.beginPath();
+        g.strokeStyle = pass ? 'rgba(255,240,205,' + 0.72 * storm * beamA + ')' : 'rgba(170,200,222,' + 0.22 * storm + ')';
+        g.lineWidth = pass ? 1.5 : 0.9; g.beginPath();
         for (k = 0; k < rain.length; k++) {
           var r = rain[k];
           if (!pass) { r.y += r.v * v.dt * (0.7 + r.z * 0.6); r.x -= r.v * 0.3 * v.dt; if (r.y > H) { r.y = -20; r.x = Math.random() * (W + 160); } }

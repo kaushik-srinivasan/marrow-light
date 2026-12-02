@@ -174,7 +174,7 @@ h2.show { opacity: 1; }
 
 /* the composited paintings are always labelled where they are shown */
 #aimark { position: absolute; left: 12px; bottom: 9px; font: 10px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .06em; color: rgba(214,222,230,.62); background: rgba(3,6,9,.42); padding: 3px 6px; pointer-events: none; z-index: 1; }
-@media (max-width: 640px) { #aimark { font-size: 8.5px; left: 6px; bottom: 5px; padding: 2px 4px; } }
+@media (max-width: 640px) { #aimark { font-size: 8.5px; left: 6px; bottom: auto; top: 5px; padding: 2px 4px; } }       /* clear of the CAPTIONS button on a phone */
 
 #mute.blocked { color: #05080b; background: var(--amber); border-color: var(--amber); font-size: 12px; padding: 7px 10px; animation: pulse 1s infinite; }
 #pips i.spent { animation: spent 1.1s ease-out; } @keyframes spent { 0% { background: #fff; box-shadow: 0 0 16px 4px rgba(255,160,120,.95); transform: scaleY(1.5); } 100% { transform: none; } }
