@@ -121,11 +121,11 @@
     g.save();
     g.translate(o.x, o.y + Math.sin(t * 1.1 + 1) * 2.4 * o.s);
     g.rotate(o.tilt + Math.sin(t * 0.8) * 0.03); g.scale(o.s, o.s); g.globalAlpha = o.a;
-    var spf = sprite('s_ferry', 0.5);
+    var spf = sprite('s_ferry', 0.34);
     if (spf) {       // the painted ferry: wake in code, hull and lights from the painting
       g.fillStyle = 'rgba(210,228,236,' + (0.25 + 0.35 * lit) + ')';
       g.beginPath(); g.ellipse(-70, 12, 16, 2.2, 0, 0, TAU); g.ellipse(66, 12, 9 + Math.sin(t * 4) * 2, 2.6, 0, 0, TAU); g.fill();
-      var fw = 156, fh = fw * spf.h / spf.w; drawSprite(g, spf, -fw / 2, 14 - fh, fw, fh, clamp(lit * 0.9 + dawn * 0.7), false);
+      var fw = 204, fh = fw * spf.h / spf.w; drawSprite(g, spf, -fw / 2, 14 - fh, fw, fh, clamp(lit * 0.9 + dawn * 0.7), false);
       g.restore(); return;
     }
     var hull = mix('#0b1218', '#39424d', lit), top = mix('#1a232b', '#c9c4b4', lit * 0.9 + dawn * 0.4);
@@ -160,10 +160,10 @@
     g.save();
     g.translate(o.x, o.y + Math.sin(t * 1.5 + 4) * 2.8 * o.s);
     g.rotate(o.tilt + Math.sin(t * 1.1 + 2) * 0.06); g.scale(o.s, o.s); g.globalAlpha = o.a;
-    var spt = sprite('s_trawler', 0.5);
+    var spt = sprite('s_trawler', 0.34);
     if (spt) {
       g.fillStyle = 'rgba(210,228,236,' + (0.2 + 0.4 * lit) + ')'; g.beginPath(); g.ellipse(30, 9, 8 + Math.sin(t * 5) * 2, 2.2, 0, 0, TAU); g.ellipse(-30, 9, 9, 1.8, 0, 0, TAU); g.fill();
-      var tw = 70, th = tw * spt.h / spt.w; drawSprite(g, spt, -tw / 2, 11 - th, tw, th, clamp(lit * 0.9 + dawn * 0.7), false);
+      var tw = 100, th = tw * spt.h / spt.w; drawSprite(g, spt, -tw / 2, 11 - th, tw, th, clamp(lit * 0.9 + dawn * 0.7), false);
       g.restore(); return;
     }
     var hull = mix('#0d1418', '#2f5f66', lit * 0.9 + dawn * 0.5), house = mix('#1b2226', '#d9d2bd', lit * 0.9 + dawn * 0.4);
@@ -201,10 +201,10 @@
   }
 
   function drawRocks(g, pts, lit, dawn, t, storm, lightFromLeft) {
-    var k, spr = sprite('s_rocks', 0.72);
+    var k, spr = sprite('s_rocks', 0.52);
     if (spr) {       // the painted rocks, fitted to this cluster's footprint; mirrored so the lit faces look toward the lamp
       var rx0 = pts[0][0], rx1 = pts[pts.length - 1][0], rtop = 999; for (k = 1; k < pts.length - 1; k++) if (pts[k][1] < rtop) rtop = pts[k][1];
-      var rw = rx1 - rx0 + 10, rh = Math.max(240 - rtop + 6, rw * spr.h / spr.w * 0.9);
+      var rw = (rx1 - rx0) * 1.12 + 10, rh = Math.max(240 - rtop + 6, rw * spr.h / spr.w * 1.05); rx0 -= (rx1 - rx0) * 0.06;
       drawSprite(g, spr, rx0 - 5, 241 - rh, rw, rh, clamp(lit + dawn * 0.75), !lightFromLeft);
     } else {
     var base = mix('#04070a', '#2a2a30', dawn * 0.8);
@@ -362,6 +362,7 @@
     var plate = art('bg_sea'), pa = plate ? clamp(1 - dawn * 1.15) * 0.94 : 0;
     if (pa > 0.01) {
       g.globalAlpha = pa; g.drawImage(plate, -8 + Math.sin(t * 0.05) * 6, 0, W + 16, H); g.globalAlpha = 1;
+      g.fillStyle = 'rgba(96,128,160,' + 0.13 * pa + ')'; g.fillRect(0, 0, W, H);       // lift the night a little: it has to read at thumbnail size
       if (flash * fk > 0.03) { g.fillStyle = 'rgba(190,205,235,' + flash * fk * 0.16 + ')'; g.fillRect(0, 0, W, HOR + 6); }
     }
 
@@ -436,18 +437,22 @@
 
     // the lamp: a slow breathing beam, its pool on the water, and the rain it catches
     var bx = v.lampX + Math.sin(t * 0.8) * 16, by = 222, beamA = power * (1 - dawn) * (0.94 + 0.06 * Math.sin(t * 31)) * (v.strobe ? ((t * 0.9) % 1 < 0.62 ? 1 : 0.06) : 1);
+    // every transmission is paid for in light: the beam pales and shortens as the fuel goes, and gutters when you key the set
+    var fuel = v.fuel == null ? 1 : clamp(v.fuel), cough = (v.tx != null && v.tx < 1.5) ? (1 - v.tx / 1.5) : 0;
+    beamA *= (0.50 + 0.50 * fuel) * (1 - cough * (0.55 + 0.35 * Math.sin(v.tx * 41) * Math.sin(v.tx * 13)));
+    var reach = 1.02 + 0.33 * fuel;
     if (beamA > 0.02) {
       g.save(); g.globalCompositeOperation = 'lighter';
-      var dx = bx - 480, dy = by + 60, ex = 480 + dx * 1.35, ey = dy * 1.35 - 60;
+      var dx = bx - 480, dy = by + 60, ex = 480 + dx * reach, ey = dy * reach - 60;
       var beam = g.createLinearGradient(480, -60, ex, ey);
       beam.addColorStop(0, 'rgba(255,242,205,' + 0.40 * beamA + ')'); beam.addColorStop(0.7, 'rgba(255,232,170,' + 0.15 * beamA + ')'); beam.addColorStop(1, 'rgba(255,232,170,0)');
       g.fillStyle = beam; g.beginPath(); g.moveTo(468, -60); g.lineTo(492, -60); g.lineTo(ex + 98, ey); g.lineTo(ex - 98, ey); g.fill();
       var core = g.createLinearGradient(480, -60, ex, ey);
       core.addColorStop(0, 'rgba(255,250,225,' + 0.30 * beamA + ')'); core.addColorStop(0.6, 'rgba(255,240,190,0)');
       g.fillStyle = core; g.beginPath(); g.moveTo(476, -60); g.lineTo(484, -60); g.lineTo(ex + 34, ey); g.lineTo(ex - 34, ey); g.fill();
-      var pool = g.createRadialGradient(bx, by + 8, 4, bx, by + 8, 160);
+      var pr = 96 + 64 * fuel, pool = g.createRadialGradient(bx, by + 8, 4, bx, by + 8, pr);
       pool.addColorStop(0, 'rgba(255,238,185,' + 0.34 * beamA + ')'); pool.addColorStop(1, 'rgba(255,238,185,0)');
-      g.fillStyle = pool; g.beginPath(); g.ellipse(bx, by + 8, 160, 40, 0, 0, TAU); g.fill();
+      g.fillStyle = pool; g.beginPath(); g.ellipse(bx, by + 8, pr, pr * 0.25, 0, 0, TAU); g.fill();
       for (k = 0; k < 22; k++) { var px = bx + Math.sin(k * 12.9) * 120, py = by + 2 + ((k * 7.3) % 30); g.fillStyle = 'rgba(255,246,214,' + (0.20 * beamA * (0.5 + 0.5 * Math.sin(t * 4.1 + k * 2.3))) + ')'; g.fillRect(px + Math.sin(t * 1.2 + k) * 4, py, 9 + (k % 4) * 3, 0.9); }
       g.restore();
     }
@@ -558,7 +563,7 @@
     launch:    { img: 'v_life', cap: 'THE LIFEBOAT IS AWAY',            sub: 'One boat. One run.',                           fx: 650, fy: 230, tone: 'cold' }
   };
   var BEAT_LEN = 4.6;
-  function preload() { sprite('s_rocks', 0.72); sprite('s_ferry', 0.5); sprite('s_trawler', 0.5); art('bg_sea'); art('v_nell'); art('v_life'); art('c_wreck'); art('c_mob'); art('c_reef'); }
+  function preload() { sprite('s_rocks', 0.52); sprite('s_ferry', 0.34); sprite('s_trawler', 0.34); art('bg_sea'); art('v_nell'); art('v_life'); art('c_wreck'); art('c_mob'); art('c_reef'); }
   /* b: { kind, t (seconds since it began), reduce }. Returns false when the cut-in has finished. */
   function beat(g, b) {
     var B = BEATS[b.kind]; if (!B || b.t >= BEAT_LEN) return false;

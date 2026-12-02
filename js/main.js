@@ -62,6 +62,21 @@
     keys().forEach(function (k) { if (G.S.delay[k] > 0) { G.readyAt[k] = G.t + G.S.delay[k]; G.S.delay[k] = 0; } });
   }
 
+  /* A long speech is shown a few sentences at a time while it is being spoken (the whole line is shown once it ends). */
+  function windowed(text, n) {
+    var shown = text.slice(0, n); if (shown.length < 170) return shown;
+    var cut = -1, re = /[.!?\u2026]["'\u201d]?\s+/g, m, lim = shown.length - 95;
+    while ((m = re.exec(shown)) && m.index < lim) cut = m.index + m[0].length;
+    return cut > 0 ? '\u2026 ' + shown.slice(cut) : shown;
+  }
+  // sound that could not start (a browser blocked it): say so, and start it on the next tap anywhere
+  function soundGate() {
+    var st = Sound.state ? Sound.state() : 'running', b = $('mute'); if (!b || !b.classList) return;
+    var blocked = G.phase !== 'title' && st === 'suspended';
+    if (blocked !== !!G.soundBlocked) { G.soundBlocked = blocked; b.classList.toggle('blocked', blocked); b.textContent = blocked ? 'TAP FOR SOUND' : (Sound.isMuted() ? 'SOUND OFF' : 'SOUND ON'); }
+  }
+  document.addEventListener('pointerdown', function () { if (G.soundBlocked && Sound.resume) Sound.resume(); }, true);
+
   // ---------- cinematic cut-ins ----------
   function cue(kind) { G.beatQ.push(kind); }
   function beats() {
@@ -109,8 +124,26 @@
     }
   }
 
+  // ---------- the night so far: who is where, as far as the keeper knows ----------
+  function ledger() {
+    var el = $('ledger'); if (!el) return; var S = G.S, L = [], a, h, n;
+    if (G.phase !== 'play') { if (el.innerHTML) el.innerHTML = ''; return; }
+    if (S.act !== 2) {
+      if (S.met.ada) { a = S.ada; L.push(["WREN'S LUCK", a.done === 'home' ? 'through the Gap, home' : a.done === 'ferry' ? 'crew aboard the Halcyon' : a.rescue ? 'in the Gap, reaching for the child' : a.route === 'south' ? 'running for the South Gap' : a.route === 'north' ? 'labouring north, pumps failing' : 'sinking, waiting on your word', a.done ? 'ok' : '']); }
+      if (S.met.hal) { h = S.hal; L.push(['HALCYON', (h.done === 'home' ? 'in harbour' : h.done === 'aground' ? 'on the north reef' : h.done === 'dawn' ? 'standing off until dawn' : h.mode === 'approach' ? 'coming in on your lamp' : h.mode === 'blind' ? 'coming in with no lamp' : (h.mode === 'holding' || h.mode === 'short') ? 'holding offshore' : 'waiting for the lamp') + (h.mob && h.done !== 'aground' ? ' \u00b7 a man overboard' : ''), h.done === 'aground' || h.mob ? 'bad' : h.done ? 'ok' : '']); }
+      if (S.nell.found) { n = S.nell; L.push(['NELL', n.done === 'ada' ? "aboard Wren's Luck" : n.done === 'beach' ? 'ashore on the south beach' : n.done === 'marker' ? 'on the south marker, skiff gone' : 'adrift in the Gap: needs the lamp south', n.done === 'marker' ? 'bad' : n.done ? 'ok' : '']); }
+    } else if (S.a2) {
+      var A = S.a2, NAME = { raft: "WREN'S RAFT", reef: 'HALCYON', marker: 'NELL', mob: 'MR OKAFOR', petrel: 'PETREL' }, WHERE = { raft: 'three in a raft, south', reef: 'on the north reef', marker: 'on the south marker', mob: 'in the water, drifting south', petrel: 'standing into the reef, north' }, k;
+      for (k in A.cases) L.push([NAME[k], (A.life === 'found' && A.target === k) ? 'the lifeboat has them' : WHERE[k], (A.life === 'found' && A.target === k) ? 'ok' : '']);
+      L.push(['LIFEBOAT', A.life === 'never' ? 'bar shut: cannot launch' : A.life === 'found' ? 'home' : A.life === 'empty' ? 'home, empty' : A.commit != null ? 'out, steering for your flashes' : A.target ? 'waiting for GO' : 'one run, waiting for a name', A.life === 'never' || A.life === 'empty' ? 'bad' : '']);
+    }
+    var html = L.length ? '<b>THE NIGHT SO FAR</b>' + L.map(function (r) { return '<span class="' + r[2] + '"><i>' + r[0] + '</i> ' + r[1] + '</span>'; }).join('') : '';
+    if (el.innerHTML !== html) el.innerHTML = html;
+  }
+
   // ---------- HUD ----------
   function hud() {
+    ledger();
     var S = G.S, MX = maxTx(), left = MX - S.tick, html = '';
     for (var i = 0; i < MX; i++) html += '<i' + (i < left ? '' : ' class="off"') + '></i>';
     $('lblgen').textContent = S.act === 2 ? 'HAND CRANK' : 'GENERATOR'; $('lbltide').textContent = S.act === 2 ? 'HARBOUR BAR' : 'SOUTH GAP';
@@ -411,7 +444,7 @@
         Sound.setTuning(ls, 1 - ls * 0.92, 300 + Math.abs(G.pos - ST[G.line.st].freq) * 260);
         if (G.line.started) {
           var n = Math.floor(G.line.text.length * Math.min(1, (G.t - G.line.t0) / Math.max(0.5, G.line.dur - 0.4)));
-          if (ls > 0.3) { $('line').textContent = G.line.text.slice(0, n); var wantC = G.line.tele ? 'tele' : ''; if ($('line').className !== wantC) $('line').className = wantC; }
+          if (ls > 0.3) { $('line').textContent = windowed(G.line.text, n); var wantC = G.line.tele ? 'tele' : ''; if ($('line').className !== wantC) $('line').className = wantC; }
           var weak = ls < 0.86, wl = lineLabel(G.line) + (weak ? '  \u00b7  WEAK SIGNAL, FINE-TUNE THE DIAL' : '');
           if ($('who').textContent !== wl) $('who').textContent = wl;
         }
@@ -476,8 +509,8 @@
         : 0.12 + 0.6 * S.tick / Story.MAX_TX + (S.hal.mob ? 0.1 : 0) + (S.nell.wrecked && S.nell.found ? 0.1 : 0) + (S.hal.done === 'aground' ? 0.18 : 0);
       Sound.score(true, { tension: ten, lamp: S.lamp, act: S.act, speaking: !!(G.line && G.line.started && !G.line.tele), flash: G.flash });
     } else Sound.score(false);
-    Scene.draw(scene, { strobe: G.phase === 'play' && S.act === 2, t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame, tx: G.txT == null ? null : G.t - G.txT });
-    beats(); coach();
+    Scene.draw(scene, { strobe: G.phase === 'play' && S.act === 2, t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame, fuel: G.phase === 'play' ? 1 - S.tick / maxTx() : 1, tx: G.txT == null ? null : G.t - G.txT });
+    beats(); coach(); soundGate();
     $('onair').classList.toggle('live', G.txT != null && G.t - G.txT < 1.5);
     drawDial(b); drawScope(b, dt); drawPortrait(b);
     $('sig').style.width = Math.round((G.line ? signal(G.line.st) : b.s) * 100) + '%';

@@ -472,6 +472,8 @@
     click: click, lever: lever, transmit: transmit, thunder: thunder, horn: horn, chime: chime,
     powerDown: powerDown, powerUp: powerUp, theme: theme, motif: motif, score: score, lampCue: lampCue, setMuted: setMuted, generator: generator, weather: weather,
     isMuted: function () { return muted; },
+    state: function () { return ctx ? ctx.state : 'none'; },
+    resume: function () { if (ctx && ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} } },
     hasVoices: function () { return manifest.vo.length > 0; },
     hasVoice: function (id) { return manifest.vo.indexOf(id) >= 0; },
     hasRead: function (id) { return !!manifest.rd && manifest.rd.indexOf(id) >= 0; },

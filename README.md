@@ -9,6 +9,14 @@ static, answer them, and decide where a single lamp points. Every transmission b
 
 In part two, messages that arrive by teleprinter are read back aloud by one plain voice.
 
+## Three to five minutes: what to try
+1. Press Begin. The shore keeper is already talking. Slide the dial right (or press `]`) to find the sinking trawler, then the ferry.
+2. Answer one of them. Watch the generator gauge and the lamp: every reply burns fuel and the beam shortens.
+3. Tell the ferry to hold offshore, then send the trawler through the South Gap with the lamp on it. Something happens to the ferry while she waits.
+4. Slide to the very bottom of the dial. There is a fourth signal nobody told you about. Put the lamp on her.
+5. Let the night end. The morning log says who came home; the endings map shows what you have not seen. Part two (the hand crank and the lifeboat) follows on.
+No route saves everyone: that is the game.
+
 ## Controls
 - Drag the dial, or use the arrow keys (Shift for fine tuning)
 - Click a reply, or press 1-3
