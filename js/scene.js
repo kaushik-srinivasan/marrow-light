@@ -89,11 +89,45 @@
     }
   }
 
+  /* Painted sprites: keyed PNGs from the same gouache set as the portraits. Each is prepared once into a night version
+     and a lamplit version, so drawing costs two image blits and no per-frame filtering. Missing image -> the old drawing. */
+  var SPR = {};
+  function sprite(name, dark) {
+    if (SPR[name] === undefined) {
+      SPR[name] = null;
+      if (typeof Image !== 'undefined' && typeof document !== 'undefined') {
+        var im = new Image();
+        im.onload = function () {
+          try {
+            var mk = function (fill) { var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var x = c.getContext('2d'); x.drawImage(im, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = fill; x.fillRect(0, 0, c.width, c.height); return c; };
+            SPR[name] = { w: im.width, h: im.height, night: mk('rgba(4,9,16,' + dark + ')'), lit: mk('rgba(255,226,170,0.08)') };
+          } catch (e) { SPR[name] = false; }
+        };
+        im.onerror = function () { SPR[name] = false; };
+        im.src = 'art/' + name + '.png';
+      }
+    }
+    return SPR[name];
+  }
+  function drawSprite(g, sp, x, y, w, h, lit, flip) {
+    g.save();
+    if (flip) { g.translate(x + w, y); g.scale(-1, 1); x = 0; y = 0; }
+    g.drawImage(sp.night, x, y, w, h);
+    if (lit > 0.02) { g.globalAlpha = g.globalAlpha * clamp(lit); g.drawImage(sp.lit, x, y, w, h); }
+    g.restore();
+  }
   function drawHalcyon(g, o, t, lit, dawn) {
     if (o.a < 0.01) return;
     g.save();
     g.translate(o.x, o.y + Math.sin(t * 1.1 + 1) * 2.4 * o.s);
     g.rotate(o.tilt + Math.sin(t * 0.8) * 0.03); g.scale(o.s, o.s); g.globalAlpha = o.a;
+    var spf = sprite('s_ferry', 0.5);
+    if (spf) {       // the painted ferry: wake in code, hull and lights from the painting
+      g.fillStyle = 'rgba(210,228,236,' + (0.25 + 0.35 * lit) + ')';
+      g.beginPath(); g.ellipse(-70, 12, 16, 2.2, 0, 0, TAU); g.ellipse(66, 12, 9 + Math.sin(t * 4) * 2, 2.6, 0, 0, TAU); g.fill();
+      var fw = 156, fh = fw * spf.h / spf.w; drawSprite(g, spf, -fw / 2, 14 - fh, fw, fh, clamp(lit * 0.9 + dawn * 0.7), false);
+      g.restore(); return;
+    }
     var hull = mix('#0b1218', '#39424d', lit), top = mix('#1a232b', '#c9c4b4', lit * 0.9 + dawn * 0.4);
     // wake + bow wave
     g.fillStyle = 'rgba(210,228,236,' + (0.25 + 0.35 * lit) + ')';
@@ -126,6 +160,12 @@
     g.save();
     g.translate(o.x, o.y + Math.sin(t * 1.5 + 4) * 2.8 * o.s);
     g.rotate(o.tilt + Math.sin(t * 1.1 + 2) * 0.06); g.scale(o.s, o.s); g.globalAlpha = o.a;
+    var spt = sprite('s_trawler', 0.5);
+    if (spt) {
+      g.fillStyle = 'rgba(210,228,236,' + (0.2 + 0.4 * lit) + ')'; g.beginPath(); g.ellipse(30, 9, 8 + Math.sin(t * 5) * 2, 2.2, 0, 0, TAU); g.ellipse(-30, 9, 9, 1.8, 0, 0, TAU); g.fill();
+      var tw = 70, th = tw * spt.h / spt.w; drawSprite(g, spt, -tw / 2, 11 - th, tw, th, clamp(lit * 0.9 + dawn * 0.7), false);
+      g.restore(); return;
+    }
     var hull = mix('#0d1418', '#2f5f66', lit * 0.9 + dawn * 0.5), house = mix('#1b2226', '#d9d2bd', lit * 0.9 + dawn * 0.4);
     g.fillStyle = 'rgba(210,228,236,' + (0.2 + 0.4 * lit) + ')'; g.beginPath(); g.ellipse(27, 9, 8 + Math.sin(t * 5) * 2, 2.2, 0, 0, TAU); g.ellipse(-28, 9, 9, 1.8, 0, 0, TAU); g.fill();
     g.fillStyle = hull; g.beginPath(); g.moveTo(-28, -2); g.quadraticCurveTo(4, 2, 33, -8); g.lineTo(24, 9); g.lineTo(-22, 9); g.closePath(); g.fill();
@@ -161,7 +201,13 @@
   }
 
   function drawRocks(g, pts, lit, dawn, t, storm, lightFromLeft) {
-    var base = mix('#04070a', '#2a2a30', dawn * 0.8), k;
+    var k, spr = sprite('s_rocks', 0.72);
+    if (spr) {       // the painted rocks, fitted to this cluster's footprint; mirrored so the lit faces look toward the lamp
+      var rx0 = pts[0][0], rx1 = pts[pts.length - 1][0], rtop = 999; for (k = 1; k < pts.length - 1; k++) if (pts[k][1] < rtop) rtop = pts[k][1];
+      var rw = rx1 - rx0 + 10, rh = Math.max(240 - rtop + 6, rw * spr.h / spr.w * 0.9);
+      drawSprite(g, spr, rx0 - 5, 241 - rh, rw, rh, clamp(lit + dawn * 0.75), !lightFromLeft);
+    } else {
+    var base = mix('#04070a', '#2a2a30', dawn * 0.8);
     g.fillStyle = base; g.beginPath(); g.moveTo(pts[0][0], pts[0][1]);
     for (k = 1; k < pts.length; k++) g.lineTo(pts[k][0], pts[k][1]);
     g.closePath(); g.fill();
@@ -176,6 +222,7 @@
       }
       g.strokeStyle = 'rgba(255,240,200,' + (0.5 * lit) + ')'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(pts[1][0], pts[1][1]);
       for (k = 2; k < pts.length - 1; k++) g.lineTo(pts[k][0], pts[k][1]); g.stroke();
+    }
     }
     // surf and spray
     var x0 = pts[0][0], x1 = pts[pts.length - 1][0];
@@ -511,7 +558,7 @@
     launch:    { img: 'v_life', cap: 'THE LIFEBOAT IS AWAY',            sub: 'One boat. One run.',                           fx: 650, fy: 230, tone: 'cold' }
   };
   var BEAT_LEN = 4.6;
-  function preload() { art('bg_sea'); art('v_nell'); art('v_life'); art('c_wreck'); art('c_mob'); art('c_reef'); }
+  function preload() { sprite('s_rocks', 0.72); sprite('s_ferry', 0.5); sprite('s_trawler', 0.5); art('bg_sea'); art('v_nell'); art('v_life'); art('c_wreck'); art('c_mob'); art('c_reef'); }
   /* b: { kind, t (seconds since it began), reduce }. Returns false when the cut-in has finished. */
   function beat(g, b) {
     var B = BEATS[b.kind]; if (!B || b.t >= BEAT_LEN) return false;

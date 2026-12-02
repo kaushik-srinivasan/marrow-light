@@ -39,4 +39,4 @@ Voices: ElevenLabs text-to-speech (Multilingual v2, and Eleven v3 with audio tag
 Teleprinter read-back voice (`audio/rd/`): Kokoro-82M, an open-source text-to-speech model (Apache-2.0), run locally.
 Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0 public domain), trimmed and looped.
 Music: an adaptive score synthesised in the browser by the game's own code (no samples, no music files).
-Character portraits, scene paintings and the painted frames of the cut-ins, a sky-and-sea backdrop and the title image (`art/`, 15 images): AI-generated with Google Gemini image generation in Google AI Studio, then cropped and resized. The storm scene itself, and the light, rain and motion over the cut-ins, are drawn in code.
+Character portraits, scene paintings and the painted frames of the cut-ins, a sky-and-sea backdrop, the title image, and cut-out rocks and boats for the storm window (`art/`, 18 images): AI-generated with Google Gemini image generation in Google AI Studio, then cropped and resized. The lamp beam, moving sea, rain, lights and all motion in the storm scene, and over the cut-ins, are drawn in code.

@@ -151,7 +151,7 @@ h2.show { opacity: 1; }
   #scene { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; object-position: 50% 88%; box-shadow: none; }
   #console { flex: 0 0 clamp(290px, 31vh, 350px); overflow-y: auto;       /* fixed height: the window must not jump when replies appear */ display: grid; grid-template-columns: minmax(0, 1fr) minmax(340px, 37%); grid-template-areas: "gauges gauges" "band choices" "rx choices" "rx actions"; grid-template-rows: auto auto 1fr auto; gap: 7px 12px; align-items: start; position: relative; padding: 8px max(16px, calc((100% - 1480px) / 2)) 10px; }
   #gauges { grid-area: gauges; } #band { grid-area: band; } #tune { display: none !important; }
-  #coach { position: absolute; left: max(16px, calc((100% - 1480px) / 2)); bottom: calc(100% + 10px); max-width: min(760px, 70vw); z-index: 2; box-shadow: 0 4px 18px rgba(0,0,0,.6); }       /* floats over the bottom of the window: the dock never grows */
+  #coach { position: fixed; left: max(16px, calc((100vw - 1480px) / 2)); bottom: calc(clamp(300px, 34vh, 380px) + 34px); max-width: min(760px, 70vw); z-index: 3; box-shadow: 0 4px 18px rgba(0,0,0,.6); }       /* floats over the bottom of the window: the dock never grows */
   #rx { grid-area: rx; align-self: stretch; } #choices { grid-area: choices; align-content: start; gap: 5px; } #actions { grid-area: actions; margin-top: 0; align-self: end; }
   .gauge { padding: 5px 9px; } .lamp { padding: 5px 11px; }
   #meter { width: 100px; } #scope { height: 26px; } #sub { min-height: 132px; padding: 8px 12px; } #stpanel { width: 172px; }
@@ -160,3 +160,18 @@ h2.show { opacity: 1; }
   #end { --sceneh: 30vh; }
 }
 @media (min-width: 1000px) and (min-height: 600px) and (max-height: 800px) { #scope, #sigbar { display: none; } #stpanel { display: none; } #sub { min-height: 104px; } }
+
+.how2 { font-size: clamp(18px, 1.5vw, 24px); line-height: 1.55; margin: 18px auto 20px; color: var(--text); } .how2 b { color: var(--amber); font-weight: 600; }
+#title .fine { opacity: .82; }
+@media (min-width: 1000px) and (min-height: 600px) {
+  #console { flex-basis: clamp(300px, 34vh, 380px); }
+  .gauge { font-size: 13.5px; padding: 6px 10px; } .lamp { font-size: 13.5px; }
+  #who { font-size: 12.5px; margin-bottom: 5px; }
+  #line { font-size: clamp(18.5px, 1.28vw, 24px); } #line.tele { font-size: clamp(17px, 1.14vw, 21.5px); }
+  .choice { font-size: clamp(16.5px, 1.12vw, 20.5px); min-height: 40px; }
+  #actions button { font-size: 15px; }
+}
+
+/* the composited paintings are always labelled where they are shown */
+#aimark { position: absolute; left: 12px; bottom: 9px; font: 10px/1.2 ui-monospace, Consolas, monospace; letter-spacing: .06em; color: rgba(214,222,230,.62); background: rgba(3,6,9,.42); padding: 3px 6px; pointer-events: none; z-index: 1; }
+@media (max-width: 640px) { #aimark { font-size: 8.5px; left: 6px; bottom: 5px; padding: 2px 4px; } }
