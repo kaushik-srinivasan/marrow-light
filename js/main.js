@@ -144,12 +144,14 @@
       if (S.nell.found) { n = S.nell; L.push(['NELL', n.done === 'ada' ? "aboard Wren's Luck" : n.done === 'beach' ? 'ashore on the south beach' : n.done === 'marker' ? 'on the south marker, skiff gone' : 'adrift in the Gap: needs the lamp south', n.done === 'marker' ? 'bad' : n.done ? 'ok' : '']); }
     } else if (S.a2) {
       var A = S.a2, NAME = { raft: "WREN'S RAFT", reef: 'HALCYON', marker: 'NELL', mob: 'MR OKAFOR', petrel: 'PETREL' }, WHERE = { raft: 'three in a raft, south', reef: 'on the north reef', marker: 'on the south marker', mob: 'in the water, drifting south', petrel: 'standing into the reef, north' }, k;
-      for (k in A.cases) L.push([NAME[k], (A.life === 'found' && A.target === k) ? 'the lifeboat has them' : (k === 'mob' && A.adaSearch) ? "in the water \u00b7 Wren's Luck is searching" : WHERE[k], (A.life === 'found' && A.target === k) ? 'ok' : '']);
+      for (k in A.cases) { var got2 = A.life === 'found' && A.target === k, srch = k === 'mob' && A.adaSearch, gone = !!A.life && !got2;       // once the one run is spent, say plainly who it did not reach
+        L.push([NAME[k], got2 ? 'the lifeboat has them' : srch ? "in the water \u00b7 Wren's Luck is searching" : gone ? 'not reached \u00b7 still ' + WHERE[k] : WHERE[k], got2 ? 'ok' : (gone && !srch) ? 'bad' : '']); }
       L.push(['LIFEBOAT', A.life === 'never' ? 'bar shut: cannot launch' : A.life === 'found' ? 'home' : A.life === 'empty' ? 'home, empty' : A.commit != null ? 'out, steering for your flashes' : A.target ? 'waiting for GO' : 'one run, waiting for a name', A.life === 'never' || A.life === 'empty' ? 'bad' : '']);
     }
     var logHtml = '', nCh = ($('choices').children || []).length, H = G.heard || [];
     if (nCh < 2 && H.length) logHtml = '<b>RADIO LOG</b>' + H.slice(-3).map(function (r) { return '<span class="lg' + (r[2] ? ' you' : '') + '"><i>' + esc(r[0]) + '</i> ' + esc(r[1]) + '</span>'; }).join('');
     var html = L.length ? logHtml + '<b>THE NIGHT SO FAR</b>' + L.map(function (r) { return '<span class="' + r[2] + '"><i>' + r[0] + '</i> ' + r[1] + '</span>'; }).join('') : '';
+    if (nCh >= 3) html = '';       // three or more replies need the whole column: the lists step aside so no reply is ever covered
     if (el.innerHTML !== html) el.innerHTML = html;
   }
 
