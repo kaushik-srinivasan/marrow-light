@@ -48,7 +48,7 @@
   // ---------- vessels ----------
   var ships = {};
   function ship(k, x, y, s) { ships[k] = { x: x, y: y, s: s, a: 0, tx: x, ty: y, ts: s, ta: 1, tilt: 0, ttilt: 0 }; }
-  ship('hal', 250, HOR + 6, 0.5); ship('ada', 850, HOR + 12, 0.55); ship('nell', SOUTH_X, 229, 1);
+  ship('hal', 250, HOR + 6, 0.5); ship('ada', 548, HOR + 12, 0.55); ship('nell', SOUTH_X, 229, 1);
 
   function targets(S) {
     var h = ships.hal, a = ships.ada, n = ships.nell, f = S.final;
@@ -56,10 +56,10 @@
     h.ttilt = 0; h.ta = 1;
     if (hd === 'home') { h.tx = 420; h.ty = 430; h.ts = 2.6; h.ta = 0; }
     else if (hd === 'aground') { h.tx = 96; h.ty = 216; h.ts = 0.95; h.ttilt = -0.2; }
-    else if (hd === 'dawn') { h.tx = 300; h.ty = HOR + 4; h.ts = 0.42; }
+    else if (hd === 'dawn') { h.tx = 262; h.ty = HOR + 4; h.ts = 0.42; }
     else if (S.hal.mode === 'approach' || S.hal.mode === 'blind') {
       var p = clamp(1 - (S.hal.arrive - S.tick) / 2);
-      h.tx = 245 - 20 * p; h.ty = HOR + 12 + 60 * p; h.ts = 0.6 + 0.5 * p;
+      h.tx = 245 - 47 * p; h.ty = HOR + 12 + 60 * p; h.ts = 0.6 + 0.5 * p;
     } else { h.tx = 250; h.ty = HOR + 6; h.ts = 0.5; }
     var ad = S.ada.done || (f && f.ada);
     a.ta = 1; a.ttilt = 0;
@@ -67,10 +67,10 @@
     else if (ad === 'ferry' || ad === 'lost') { a.ta = 0; a.ttilt = 0.5; a.ty = a.y + 0.2; }
     else if (S.ada.route === 'south') {
       var atGap = S.tick >= S.readyTick.ada;
-      a.tx = atGap ? SOUTH_X + 18 : 800; a.ty = atGap ? 212 : 196; a.ts = atGap ? 0.8 : 0.66;
-      if (S.ada.rescue) { a.tx = SOUTH_X + 6; a.ty = 224; a.ts = 0.9; }
+      a.tx = atGap ? SOUTH_X + 10 : 584; a.ty = atGap ? 250 : 252; a.ts = atGap ? 0.85 : 0.78;
+      if (S.ada.rescue) { a.tx = SOUTH_X + 2; a.ty = 254; a.ts = 0.9; }
     } else if (S.ada.route === 'north') { a.tx = 430; a.ty = HOR + 14; a.ts = 0.6; a.ttilt = 0.07; }
-    else { a.tx = 850; a.ty = HOR + 12; a.ts = 0.55; }
+    else { a.tx = 548; a.ty = HOR + 12; a.ts = 0.55; }
     var nd = S.nell.done || (f && f.nell) || (S.nell.wrecked ? 'marker' : null);
     n.ta = nd ? 0 : (S.nell.found ? 1 : 0.35);
     if (nd === 'beach' || nd === 'drift') { n.tx = 700; n.ty = 380; }
@@ -91,6 +91,7 @@
 
   /* Painted sprites: keyed PNGs from the same gouache set as the portraits. Each is prepared once into a night version
      and a lamplit version, so drawing costs two image blits and no per-frame filtering. Missing image -> the old drawing. */
+  var BOX = {};       // where each vessel was last drawn: { x0, y0, x1, y1 (waterline), a }
   var SPR = {};
   function sprite(name, dark) {
     if (SPR[name] === undefined) {
@@ -126,6 +127,7 @@
       g.fillStyle = 'rgba(210,228,236,' + (0.25 + 0.35 * lit) + ')';
       g.beginPath(); g.ellipse(-70, 12, 16, 2.2, 0, 0, TAU); g.ellipse(66, 12, 9 + Math.sin(t * 4) * 2, 2.6, 0, 0, TAU); g.fill();
       var fw = 204, fh = fw * spf.h / spf.w; drawSprite(g, spf, -fw / 2, 14 - fh, fw, fh, clamp(lit * 0.9 + dawn * 0.7), false);
+      BOX.ferry = { x0: o.x - fw / 2 * o.s, x1: o.x + fw / 2 * o.s, y0: o.y + (14 - fh) * o.s, y1: o.y + 14 * o.s, a: o.a, tilt: o.tilt };
       g.restore(); return;
     }
     var hull = mix('#0b1218', '#39424d', lit), top = mix('#1a232b', '#c9c4b4', lit * 0.9 + dawn * 0.4);
@@ -164,6 +166,7 @@
     if (spt) {
       g.fillStyle = 'rgba(210,228,236,' + (0.2 + 0.4 * lit) + ')'; g.beginPath(); g.ellipse(30, 9, 8 + Math.sin(t * 5) * 2, 2.2, 0, 0, TAU); g.ellipse(-30, 9, 9, 1.8, 0, 0, TAU); g.fill();
       var tw = 100, th = tw * spt.h / spt.w; drawSprite(g, spt, -tw / 2, 11 - th, tw, th, clamp(lit * 0.9 + dawn * 0.7), false);
+      BOX.trawler = { x0: o.x - tw / 2 * o.s, x1: o.x + tw / 2 * o.s, y0: o.y + (11 - th) * o.s, y1: o.y + 11 * o.s, a: o.a, tilt: o.tilt };
       g.restore(); return;
     }
     var hull = mix('#0d1418', '#2f5f66', lit * 0.9 + dawn * 0.5), house = mix('#1b2226', '#d9d2bd', lit * 0.9 + dawn * 0.4);
@@ -242,16 +245,16 @@
   }
 
   // ---------- part two: what is out there, and the lifeboat going to it ----------
-  var boat = { x: 470, y: 380, a: 0, face: 1 };
+  var SLIP_Y = 356, boat = { x: 470, y: SLIP_Y, a: 0, face: 1 };
   function drawAct2(g, S, t, v, litS, litN, fl, dawn) {
     var A = S.a2, c = A.cases, got = A.life === 'found' ? A.target : null;
     if (dawn > 0.7) return;
     var showS = clamp(litS * 0.9 + fl), showN = clamp(litN * 0.9 + fl), bob = Math.sin(t * 1.6) * 2;
-    var buoyX = 380 + Math.min(1, S.tick / 6) * 215, dest = { marker: [706, 240], raft: [676, 266], mob: [buoyX - 14, 260], reef: [150, 238], petrel: [246, 222] };
+    var buoyX = 380 + Math.min(1, S.tick / 6) * 215, dest = { marker: [706, 247], raft: [676, 268], mob: [buoyX - 14, 260], reef: [178, 250], petrel: [246, 222] };
     if (c.raft && got !== 'raft') {                      // three people in a raft, seen only when something lights them
       g.save(); g.translate(678 + Math.sin(t * 0.5) * 6, 262 + bob); g.globalAlpha = 0.10 + 0.9 * showS;
       var spR = sprite('s_raft', 0.2);
-      if (spR) { g.rotate(Math.sin(t * 1.3) * 0.07); g.globalAlpha = 0.2 + 0.8 * showS; var rw = 30, rh = rw * spR.h / spR.w; drawSprite(g, spR, -rw / 2, 5 - rh, rw, rh, showS); g.restore(); g.save(); g.globalAlpha = 0; }
+      if (spR) { g.rotate(Math.sin(t * 1.3) * 0.07); g.globalAlpha = 0.2 + 0.8 * showS; var rw = 30, rh = rw * spR.h / spR.w; drawSprite(g, spR, -rw / 2, 5 - rh, rw, rh, showS); BOX.raft = { x0: 678 - 6 - rw / 2, x1: 678 + 6 + rw / 2, y0: 262 + 5 - rh, y1: 267, a: 1 }; g.restore(); g.save(); g.globalAlpha = 0; }
       g.fillStyle = mix('#0a0d10', '#d2552b', showS); g.beginPath(); g.ellipse(0, 0, 11, 3.6, 0, 0, TAU); g.fill();
       g.fillStyle = mix('#0a0d10', '#d8b79a', showS); for (var q = -1; q <= 1; q++) { g.beginPath(); g.arc(q * 5, -4.5, 1.8, 0, TAU); g.fill(); }
       g.restore();
@@ -259,7 +262,7 @@
     if (c.petrel && got !== 'petrel') {                  // a yacht standing into the reef
       g.save(); g.translate(236 + Math.sin(t * 0.4) * 4, 214 + bob * 0.7); g.rotate(Math.sin(t * 1.2) * 0.12); g.globalAlpha = 0.10 + 0.9 * showN;
       var spY = sprite('s_yacht', 0.2);
-      if (spY) { g.globalAlpha = 0.2 + 0.8 * showN; var yw = 36, yh = yw * spY.h / spY.w; drawSprite(g, spY, -yw / 2, 6 - yh, yw, yh, showN); g.globalAlpha = 0; }
+      if (spY) { g.globalAlpha = 0.2 + 0.8 * showN; var yw = 36, yh = yw * spY.h / spY.w; drawSprite(g, spY, -yw / 2, 6 - yh, yw, yh, showN); BOX.yacht = { x0: 236 - 4 - yw / 2, x1: 236 + 4 + yw / 2, y0: 214 + 6 - yh, y1: 220, a: 1 }; g.globalAlpha = 0; }
       g.fillStyle = mix('#080b0e', '#e9e2c9', showN); g.beginPath(); g.moveTo(0, -30); g.lineTo(13, -3); g.lineTo(0, -3); g.closePath(); g.fill(); g.beginPath(); g.moveTo(-2, -24); g.lineTo(-10, -3); g.lineTo(-2, -3); g.closePath(); g.fill();
       g.fillStyle = mix('#080b0e', '#2f5f66', showN); g.beginPath(); g.moveTo(-14, -2); g.lineTo(16, -2); g.lineTo(11, 4); g.lineTo(-10, 4); g.closePath(); g.fill();
       g.restore();
@@ -278,10 +281,10 @@
       if (litS > 0.6) { var rp = (t * 0.9) % 1; g.strokeStyle = 'rgba(255,240,190,' + (0.7 * (1 - rp)) + ')'; g.lineWidth = 1.2; g.beginPath(); g.arc(725.5, 198, 6 + rp * 22, 0, TAU); g.stroke(); }
     }
     // the lifeboat: at the slip, then out to wherever you sent her, then home
-    var tx = 470, ty2 = 380, ta = 1;
+    var tx = 470, ty2 = SLIP_Y, ta = 1;
     if (A.life === 'never') ta = 0.5;
-    else if (A.life) { tx = 520; ty2 = 400; ta = 0; }
-    else if (A.commit != null && dest[A.target]) { var p = clamp((S.tick - A.commit + 0.35) / 2); tx = 470 + (dest[A.target][0] - 470) * p; ty2 = 380 + (dest[A.target][1] - 380) * p; }
+    else if (A.life) { tx = 520; ty2 = SLIP_Y + 8; ta = 0; }
+    else if (A.commit != null && dest[A.target]) { var p = clamp((S.tick - A.commit + 0.35) / 2); tx = 470 + (dest[A.target][0] - 470) * p; ty2 = SLIP_Y + (dest[A.target][1] - SLIP_Y) * p; }
     if (Math.abs(tx - 320) < 48) tx = 320 + (tx < 320 ? -48 : 48); if (Math.abs(tx - 640) < 48) tx = 640 + (tx < 640 ? -48 : 48);       // a boat at rest is never cut in half by a window bar
     var kk = 1 - Math.exp(-v.dt * 0.5); if (Math.abs(tx - boat.x) > 2) boat.face = tx > boat.x ? 1 : -1;
     boat.x += (tx - boat.x) * kk; boat.y += (ty2 - boat.y) * kk; boat.a += (ta - boat.a) * (1 - Math.exp(-v.dt * 1.2));
@@ -290,7 +293,7 @@
       g.save(); g.translate(boat.x, boat.y + Math.sin(t * 2.1) * 2.4 * sc); g.rotate(Math.sin(t * 1.9) * 0.09); g.scale(sc * boat.face, sc); g.globalAlpha = boat.a;
       if (moving) { g.fillStyle = 'rgba(225,240,246,0.5)'; g.beginPath(); g.ellipse(-24, 8, 14 + Math.sin(t * 6) * 3, 2.4, 0, 0, TAU); g.ellipse(20, 7, 7, 2.2, 0, 0, TAU); g.fill(); }
       var spL = sprite('s_lifeboat', 0.16);
-      if (spL) { var lw = 64, lh = lw * spL.h / spL.w; drawSprite(g, spL, -lw / 2, 3 - lh, lw, lh, 0.8); }
+      if (spL) { var lw = 64, lh = lw * spL.h / spL.w; drawSprite(g, spL, -lw / 2, 3 - lh, lw, lh, 0.8); BOX.lifeboat = { x0: boat.x - lw / 2 * sc, x1: boat.x + lw / 2 * sc, y0: boat.y + (3 - lh) * sc, y1: boat.y + 3 * sc, a: boat.a }; }
       else {
         g.fillStyle = '#1f3d8a'; g.beginPath(); g.moveTo(-20, -2); g.lineTo(22, -5); g.lineTo(15, 8); g.lineTo(-16, 8); g.closePath(); g.fill();
         g.fillStyle = '#e2671f'; g.fillRect(-19, -4, 39, 3.4); g.fillStyle = '#e9e2c9'; g.fillRect(-9, -15, 15, 11); g.fillStyle = '#0c1220'; g.fillRect(-6, -12, 9, 4);
@@ -451,6 +454,22 @@
     drawSkiff(g, ships.nell, S, t, clamp(lit + reveal * 0.6), clamp(south), dawn);
     if (S.act !== 2 && S.nell.found && !S.nell.done && south > 0.85 && power > 0.5) {      // the beam has her
       var rp = (t * 0.9) % 1; g.strokeStyle = 'rgba(255,240,190,' + (0.7 * (1 - rp)) + ')'; g.lineWidth = 1.2; g.beginPath(); g.arc(ships.nell.x, ships.nell.y - 6, 6 + rp * 22, 0, TAU); g.stroke();
+    }
+    // depth: low mist drifting across the middle distance (two bands, opposite ways), so far vessels sit behind air
+    for (var mb = 0; mb < 2; mb++) {
+      var mx = ((t * (mb ? -9 : 14) + mb * 420) % (W + 520) + (W + 520)) % (W + 520) - 260, my = HOR + 16 + mb * 30;
+      var mg = g.createRadialGradient(mx, my, 10, mx, my, 250); mg.addColorStop(0, 'rgba(150,170,186,' + 0.10 * storm + ')'); mg.addColorStop(1, 'rgba(150,170,186,0)');
+      g.save(); g.transform(1, 0, 0, 0.16, 0, my * 0.84); g.fillStyle = mg; g.fillRect(mx - 260, my - 260, 520, 520); g.restore();
+    }
+    // depth: the near swell under the glass, bigger and quicker than the far rows, with a torn foam edge
+    for (var nb = 0; nb < 2; nb++) {
+      var ny = 330 + nb * 22, nsp = 0.9 + nb * 0.5, nam = (5 + nb * 3) * (0.35 + 0.65 * storm);
+      g.beginPath(); g.moveTo(0, H);
+      for (x = 0; x <= W; x += 16) g.lineTo(x, ny + Math.sin(x * 0.011 + t * nsp + nb * 2) * nam + Math.sin(x * 0.031 - t * nsp * 1.7) * nam * 0.35);
+      g.lineTo(W, H); g.closePath(); g.fillStyle = 'rgba(5,13,22,' + (0.16 + nb * 0.12) * (1 - dawn * 0.8) + ')'; g.fill();
+      g.strokeStyle = 'rgba(214,230,238,' + (0.10 + 0.07 * nb) * (0.4 + 0.6 * storm) + ')'; g.lineWidth = 1 + nb * 0.6; g.setLineDash([22 + nb * 10, 34 + nb * 8]); g.lineDashOffset = -t * (18 + nb * 16);
+      g.beginPath(); for (x = 0; x <= W; x += 16) { var fy = ny + Math.sin(x * 0.011 + t * nsp + nb * 2) * nam + Math.sin(x * 0.031 - t * nsp * 1.7) * nam * 0.35; if (x) g.lineTo(x, fy); else g.moveTo(x, fy); }
+      g.stroke(); g.setLineDash([]);
     }
     if (S.act === 2 && S.a2) drawAct2(g, S, t, v, lit, north * power, reveal, dawn);
 
@@ -666,6 +685,7 @@
   }
 
   /* Put every vessel where the story says it is, at once (used when part two starts without the storm being played). */
-  function snap(S) { targets(S); ['hal', 'ada', 'nell'].forEach(function (k) { var o = ships[k]; if (!o) return; o.x = o.tx; o.y = o.ty; o.s = o.ts; o.a = o.ta; o.tilt = o.ttilt; }); boat.x = 470; boat.y = 380; boat.a = 0; }
-  root.Scene = { snap: snap, draw: draw, beat: beat, preload: preload, BEATS: BEATS, BEAT_LEN: BEAT_LEN, NORTH_X: NORTH_X, SOUTH_X: SOUTH_X, W: W, H: H };
+  function snap(S) { targets(S); ['hal', 'ada', 'nell'].forEach(function (k) { var o = ships[k]; if (!o) return; o.x = o.tx; o.y = o.ty; o.s = o.ts; o.a = o.ta; o.tilt = o.ttilt; }); boat.x = 470; boat.y = SLIP_Y; boat.a = 0; }
+  function boxes() { var out = { W: W, H: H, HOR: HOR, bars: [320, 640], rockBase: 238, rocks: [[rocks[0][0][0], rocks[0][rocks[0].length - 1][0]], [rocks[1][0][0], rocks[1][rocks[1].length - 1][0]], [reef[0][0], reef[reef.length - 1][0]]], v: {} }, k; for (k in BOX) out.v[k] = BOX[k]; return out; }
+  root.Scene = { boxes: boxes, snap: snap, draw: draw, beat: beat, preload: preload, BEATS: BEATS, BEAT_LEN: BEAT_LEN, NORTH_X: NORTH_X, SOUTH_X: SOUTH_X, W: W, H: H };
 })(window);

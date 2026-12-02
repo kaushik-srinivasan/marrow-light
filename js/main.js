@@ -194,7 +194,7 @@
     if (SpeechRec && !G.talkTold && cs.length) {
       var told = false; try { told = !!localStorage.getItem('marrow.talk'); } catch (e) {}
       G.talkTold = true;
-      if (!told) { if ($('talk').classList) $('talk').classList.add('hint'); toast('You can answer OUT LOUD: hold V (or the blue button) and say a reply in your own words. How you say it is heard too.', ''); }
+      if (!told) { if ($('talk').classList) $('talk').classList.add('hint'); toast('You can answer OUT LOUD: hold V (or the blue button) and say one of the replies; its key words are enough. Said fast, or claiming something untrue about the lamp, it is taken that way.', ''); }
     }
     // on short screens the replies can land below the fold: bring them into view
     var lastB = $('choices').lastChild;

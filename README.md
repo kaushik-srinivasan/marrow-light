@@ -19,7 +19,16 @@ No route saves everyone: that is the game.
 
 **Only three minutes?** Press SHORT WATCH on the title. It skips the storm, settled as if nobody answered the radio (the trawler lost and her crew in a raft, a man overboard, a child on the south marker), and starts at part two: the hand crank, one lifeboat with one run, and the log. The full game is the Begin button.
 
-**Answer out loud (Chrome):** when replies appear, hold `V` and say one in your own words. How you say it is heard too.
+## Answer the radio out loud (Chrome)
+When replies appear, hold `V` (or the blue button) and say one. Exactly what happens:
+- Your browser's built-in speech recognition turns your voice into text. The game stores nothing.
+- The game matches your words to the nearest reply on screen by the words they share. The key words are enough
+  ("south gap, lamp's on it"); it does not understand free speech and uses no language model.
+- It also labels how you said it, by simple rules: **urgent** if you spoke fast or used words like "now" or "hurry",
+  **not quite true** if you claimed the lamp is on a side it is not on (or that the lifeboat is out when it is not),
+  otherwise **calm**. The person on the other end answers that: the ferry captain gives a steady voice more time and
+  trusts you less after a lie.
+- If it cannot tell which reply you meant, it says so and the buttons still work.
 
 ## Controls
 - Drag the dial, or use the arrow keys (Shift for fine tuning)
