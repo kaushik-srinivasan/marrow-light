@@ -348,7 +348,7 @@
     var found = G.short ? getFound('marrow.endings') : remember('marrow.endings', F.key), logs = two ? remember('marrow.logs', F.log) : getFound('marrow.logs');
     $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = ''; $('endsub').textContent = two ? F.logTitle : ''; $('endsub').className = '';
     $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false; $('endmap').hidden = true;
-    $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Music: an adaptive score synthesised in the browser, with no recordings. Teleprinter read-back voice: Kokoro, an open-source text-to-speech model (Apache-2.0). Character portraits and scene paintings generated with Google Gemini image generation (AI Studio).';
+    $('credits').textContent = 'Directed by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Music: an adaptive score synthesised in the browser, with no recordings. Teleprinter read-back voice: Kokoro, an open-source text-to-speech model (Apache-2.0). Character portraits and scene paintings generated with Google Gemini image generation (AI Studio).';
     $('end').hidden = false; $('end').classList.remove('fade');
     G.epi = { lines: F.lines.slice(), i: -1, el: null, text: '', t0: 0, dur: 1, done: false, F: F, found: found, logs: logs, waitUntil: G.t + 2.2 };
   }

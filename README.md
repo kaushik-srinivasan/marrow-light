@@ -54,7 +54,7 @@ Static files, no build step. From this folder: `python -m http.server 8000` then
 - `tools/prove.mjs` - exhaustive search of both halves of the night: proves no run of the game loses nothing
 
 ## Credits
-Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io).
+Directed by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io).
 
 Voices: ElevenLabs text-to-speech (Multilingual v2, and Eleven v3 with audio tags for the peak lines). Storm bed and ship horn: ElevenLabs Sound Effects.
 Teleprinter read-back voice (`audio/rd/`): Kokoro-82M, an open-source text-to-speech model (Apache-2.0), run locally.
