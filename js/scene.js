@@ -362,7 +362,8 @@
     var plate = art('bg_sea'), pa = plate ? clamp(1 - dawn * 1.15) * 0.94 : 0;
     if (pa > 0.01) {
       g.globalAlpha = pa; g.drawImage(plate, -8 + Math.sin(t * 0.05) * 6, 0, W + 16, H); g.globalAlpha = 1;
-      g.fillStyle = 'rgba(96,128,160,' + 0.13 * pa + ')'; g.fillRect(0, 0, W, H);       // lift the night a little: it has to read at thumbnail size
+      g.save(); g.globalCompositeOperation = 'lighter'; g.globalAlpha = 0.22 * pa; g.drawImage(plate, -8 + Math.sin(t * 0.05) * 6, 0, W + 16, H); g.restore();       // the painted clouds and waves, brought up so the sky is not a dark blank
+      g.fillStyle = 'rgba(96,128,160,' + 0.10 * pa + ')'; g.fillRect(0, 0, W, H);
       if (flash * fk > 0.03) { g.fillStyle = 'rgba(190,205,235,' + flash * fk * 0.16 + ')'; g.fillRect(0, 0, W, HOR + 6); }
     }
 
@@ -453,14 +454,21 @@
     if (beamA > 0.02) {
       g.save(); g.globalCompositeOperation = 'lighter';
       var dx = bx - 480, dy = by + 60, ex = 480 + dx * reach, ey = dy * reach - 60;
+      // amber, and soft at the edges, as in the paintings: a wide faint halo, the body of the beam, a bright core
+      var halo2 = g.createLinearGradient(480, -60, ex, ey);
+      halo2.addColorStop(0, 'rgba(255,196,110,' + 0.16 * beamA + ')'); halo2.addColorStop(0.8, 'rgba(255,186,96,' + 0.06 * beamA + ')'); halo2.addColorStop(1, 'rgba(255,186,96,0)');
+      g.fillStyle = halo2; g.beginPath(); g.moveTo(456, -60); g.lineTo(504, -60); g.lineTo(ex + 150, ey); g.lineTo(ex - 150, ey); g.fill();
       var beam = g.createLinearGradient(480, -60, ex, ey);
-      beam.addColorStop(0, 'rgba(255,242,205,' + 0.40 * beamA + ')'); beam.addColorStop(0.7, 'rgba(255,232,170,' + 0.15 * beamA + ')'); beam.addColorStop(1, 'rgba(255,232,170,0)');
+      beam.addColorStop(0, 'rgba(255,214,140,' + 0.50 * beamA + ')'); beam.addColorStop(0.7, 'rgba(255,200,120,' + 0.22 * beamA + ')'); beam.addColorStop(1, 'rgba(255,200,120,0)');
       g.fillStyle = beam; g.beginPath(); g.moveTo(468, -60); g.lineTo(492, -60); g.lineTo(ex + 98, ey); g.lineTo(ex - 98, ey); g.fill();
+      var mid = g.createLinearGradient(480, -60, ex, ey);
+      mid.addColorStop(0, 'rgba(255,226,160,' + 0.30 * beamA + ')'); mid.addColorStop(0.75, 'rgba(255,214,140,' + 0.10 * beamA + ')'); mid.addColorStop(1, 'rgba(255,214,140,0)');
+      g.fillStyle = mid; g.beginPath(); g.moveTo(473, -60); g.lineTo(487, -60); g.lineTo(ex + 62, ey); g.lineTo(ex - 62, ey); g.fill();
       var core = g.createLinearGradient(480, -60, ex, ey);
-      core.addColorStop(0, 'rgba(255,250,225,' + 0.30 * beamA + ')'); core.addColorStop(0.6, 'rgba(255,240,190,0)');
-      g.fillStyle = core; g.beginPath(); g.moveTo(476, -60); g.lineTo(484, -60); g.lineTo(ex + 34, ey); g.lineTo(ex - 34, ey); g.fill();
+      core.addColorStop(0, 'rgba(255,246,214,' + 0.34 * beamA + ')'); core.addColorStop(0.6, 'rgba(255,236,180,0)');
+      g.fillStyle = core; g.beginPath(); g.moveTo(476, -60); g.lineTo(484, -60); g.lineTo(ex + 30, ey); g.lineTo(ex - 30, ey); g.fill();
       var pr = 96 + 64 * fuel, pool = g.createRadialGradient(bx, by + 8, 4, bx, by + 8, pr);
-      pool.addColorStop(0, 'rgba(255,238,185,' + 0.34 * beamA + ')'); pool.addColorStop(1, 'rgba(255,238,185,0)');
+      pool.addColorStop(0, 'rgba(255,222,150,' + 0.44 * beamA + ')'); pool.addColorStop(0.6, 'rgba(255,206,128,' + 0.16 * beamA + ')'); pool.addColorStop(1, 'rgba(255,206,128,0)');
       g.fillStyle = pool; g.beginPath(); g.ellipse(bx, by + 8, pr, pr * 0.25, 0, 0, TAU); g.fill();
       for (k = 0; k < 40; k++) { var px = bx + Math.sin(k * 12.9) * (pr * 0.8), py = by - 4 + ((k * 7.3) % 40); g.fillStyle = 'rgba(255,246,214,' + (0.20 * beamA * (0.5 + 0.5 * Math.sin(t * 4.1 + k * 2.3))) + ')'; g.fillRect(px + Math.sin(t * 1.2 + k) * 4, py, 9 + (k % 4) * 3, 0.9); }
       g.restore();
@@ -519,8 +527,10 @@
       // names on the glass
       g.font = '600 10.5px ui-monospace, Consolas, monospace'; g.textAlign = 'center';
       var la = clamp(1 - dawn * 2.2);          // the names fade out with the night
-      g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * north) * la + ')'; g.fillText('NORTH CHANNEL', NORTH_X, H - 34);
-      g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * clamp(south)) * la + ')'; g.fillText('SOUTH GAP', SOUTH_X, H - 34);
+      if (!v.noLabels) {
+        g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * north) * la + ')'; g.fillText('NORTH CHANNEL', NORTH_X, H - 34);
+        g.fillStyle = 'rgba(232,190,120,' + (0.38 + 0.5 * clamp(south)) * la + ')'; g.fillText('SOUTH GAP', SOUTH_X, H - 34);
+      }
       // transmitting: rings leave the microphone on the sill and the lamp housing answers
       if (v.tx != null && v.tx < 1.6) {
         for (k = 0; k < 4; k++) { var tp = v.tx - k * 0.22; if (tp < 0 || tp > 1) continue; g.strokeStyle = 'rgba(255,106,85,' + (0.85 * (1 - tp)) + ')'; g.lineWidth = 1.6; g.beginPath(); g.arc(71, H - 48, 6 + tp * 70, -2.5, -0.6); g.stroke(); }

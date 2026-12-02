@@ -509,7 +509,7 @@
         : 0.12 + 0.6 * S.tick / Story.MAX_TX + (S.hal.mob ? 0.1 : 0) + (S.nell.wrecked && S.nell.found ? 0.1 : 0) + (S.hal.done === 'aground' ? 0.18 : 0);
       Sound.score(true, { tension: ten, lamp: S.lamp, act: S.act, speaking: !!(G.line && G.line.started && !G.line.tele), flash: G.flash });
     } else Sound.score(false);
-    Scene.draw(scene, { strobe: G.phase === 'play' && S.act === 2, t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame, fuel: G.phase === 'play' ? 1 - S.tick / maxTx() : 1, tx: G.txT == null ? null : G.t - G.txT });
+    Scene.draw(scene, { strobe: G.phase === 'play' && S.act === 2, t: G.t, dt: dt, S: S, lampX: G.lampX, flash: G.flash, reduceFlash: G.reduce, power: G.power, dawn: G.dawn, noFrame: G.noFrame, fuel: G.phase === 'play' ? 1 - S.tick / maxTx() : 1, noLabels: ($('scene').clientWidth || 960) < 620, tx: G.txT == null ? null : G.t - G.txT });
     beats(); coach(); soundGate();
     $('onair').classList.toggle('live', G.txT != null && G.t - G.txT < 1.5);
     drawDial(b); drawScope(b, dt); drawPortrait(b);
