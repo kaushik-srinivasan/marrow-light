@@ -144,7 +144,7 @@
       if (S.nell.found) { n = S.nell; L.push(['NELL', n.done === 'ada' ? "aboard Wren's Luck" : n.done === 'beach' ? 'ashore on the south beach' : n.done === 'marker' ? 'on the south marker, skiff gone' : 'adrift in the Gap: needs the lamp south', n.done === 'marker' ? 'bad' : n.done ? 'ok' : '']); }
     } else if (S.a2) {
       var A = S.a2, NAME = { raft: "WREN'S RAFT", reef: 'HALCYON', marker: 'NELL', mob: 'MR OKAFOR', petrel: 'PETREL' }, WHERE = { raft: 'three in a raft, south', reef: 'on the north reef', marker: 'on the south marker', mob: 'in the water, drifting south', petrel: 'standing into the reef, north' }, k;
-      for (k in A.cases) L.push([NAME[k], (A.life === 'found' && A.target === k) ? 'the lifeboat has them' : WHERE[k], (A.life === 'found' && A.target === k) ? 'ok' : '']);
+      for (k in A.cases) L.push([NAME[k], (A.life === 'found' && A.target === k) ? 'the lifeboat has them' : (k === 'mob' && A.adaSearch) ? "in the water \u00b7 Wren's Luck is searching" : WHERE[k], (A.life === 'found' && A.target === k) ? 'ok' : '']);
       L.push(['LIFEBOAT', A.life === 'never' ? 'bar shut: cannot launch' : A.life === 'found' ? 'home' : A.life === 'empty' ? 'home, empty' : A.commit != null ? 'out, steering for your flashes' : A.target ? 'waiting for GO' : 'one run, waiting for a name', A.life === 'never' || A.life === 'empty' ? 'bad' : '']);
     }
     var logHtml = '', nCh = ($('choices').children || []).length, H = G.heard || [];
@@ -677,7 +677,7 @@
   hold('nudgeR', function () { if (G.phase === 'play') { G.seekTo = null; setPos(G.pos + 0.3); } });
   // caption size: three steps, remembered
   var capN = 0; try { capN = +localStorage.getItem('marrow.cap') || 0; } catch (e) {}
-  function capApply() { var ap = $('app'); if (ap && ap.classList) { ap.classList.remove('cap1'); ap.classList.remove('cap2'); if (capN) ap.classList.add('cap' + capN); } if ($('capsize')) $('capsize').textContent = ['CAPTIONS A', 'CAPTIONS A+', 'CAPTIONS A++'][capN]; }
+  function capApply() { var ap = $('app'); if (ap && ap.classList) { ap.classList.remove('cap1'); ap.classList.remove('cap2'); if (capN) ap.classList.add('cap' + capN); } if ($('capsize')) $('capsize').textContent = ['TEXT SIZE: S', 'TEXT SIZE: M', 'TEXT SIZE: L'][capN]; }
   if ($('capsize')) $('capsize').onclick = function () { capN = (capN + 1) % 3; try { localStorage.setItem('marrow.cap', String(capN)); } catch (e) {} capApply(); };
   capApply();
   $('scene').addEventListener('pointerdown', function () { if (G.beat && G.t - G.beat.t0 > 0.6) G.beat.t0 = G.t - Scene.BEAT_LEN + 0.5; });       // a tap lets a cut-in go

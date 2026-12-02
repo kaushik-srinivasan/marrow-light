@@ -30,6 +30,14 @@ When replies appear, hold `V` (or the blue button) and say one. Exactly what hap
   trusts you less after a lie.
 - If it cannot tell which reply you meant, it says so and the buttons still work.
 
+## How it was made
+Directed by Kaushik Srinivasan, who set the direction and made the calls. The pieces were produced with these tools:
+- **Voices:** the five characters are ElevenLabs text-to-speech voices, played through a radio effect built in the browser. Teleprinter messages are read back by one open-source voice (Kokoro).
+- **Pictures:** portraits, scene paintings, cut-in frames and the cut-out rocks and boats were generated with Google Gemini. The lamp beam, sea, rain and all movement are drawn live by the game's code.
+- **Code and script drafts:** written with an AI coding assistant, then tested by scripts that play every route (`tools/prove.mjs`: no night ends with nothing lost).
+- **Music:** not recorded and not AI; the game synthesises it as you play. Sea, rain and generator sounds are CC0 field recordings.
+- **Speaking a reply:** your browser's speech recognition hears the words; the game matches them to the nearest reply by shared words.
+
 ## Controls
 - Drag the dial, or use the arrow keys (Shift for fine tuning)
 - Click a reply, or press 1-3

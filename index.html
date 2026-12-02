@@ -17,7 +17,7 @@
     <div id="toast" aria-live="polite"></div>
     <div id="aimark">Imagery: AI-generated with Google Gemini</div>
     <button id="mute" title="Mute (M)">SOUND ON</button>
-    <button id="capsize" title="Caption size">CAPTIONS A</button>
+    <button id="capsize" title="Change the size of the text">TEXT SIZE: S</button>
   </section>
 
   <section id="console">
@@ -71,6 +71,16 @@
       <div class="shortrow"><button id="short">SHORT WATCH &middot; ABOUT 3 MINUTES</button><span>Skips the storm (settled as if nobody answered the radio) and starts at part two, the long dark: one lifeboat, one run, and the log.</span></div>
       <label class="opt"><input type="checkbox" id="reduce"> Reduce lightning flashes</label>
       <p class="fine">Headphones recommended &middot; two parts, about twelve minutes &middot; six endings to the storm, five to the log &middot; captions always on<br>In Chrome you can answer the radio out loud: hold V and say a reply. Your browser's speech recognition hears the words; the game matches them to the nearest reply and notes if you were calm, urgent, or not quite truthful about the lamp (nothing is stored by the game)<br><span id="found"></span></p>
+      <details class="made"><summary>How it was made</summary>
+        <p>Directed by Kaushik Srinivasan, who set the direction and made the calls. The pieces were produced with these tools:</p>
+        <ul>
+          <li><b>Voices:</b> the five characters are ElevenLabs text-to-speech voices, played through a radio effect built in the browser. Teleprinter messages are read back by one open-source voice (Kokoro).</li>
+          <li><b>Pictures:</b> portraits, scene paintings, cut-in frames and the cut-out rocks and boats were generated with Google Gemini. The lamp beam, sea, rain and all movement are drawn live by the game's code.</li>
+          <li><b>Code and script drafts:</b> written with an AI coding assistant, then tested by scripts that play every route (no night ends with nothing lost).</li>
+          <li><b>Music:</b> not recorded and not AI: the game synthesises it as you play. Sea, rain and generator sounds are CC0 field recordings.</li>
+          <li><b>Speaking a reply:</b> your browser's speech recognition hears the words; the game matches them to the nearest reply by shared words.</li>
+        </ul>
+      </details>
       <p class="fine warn">Contains flashing light (lightning) and people in peril at sea.</p>
       <p class="fine">Directed by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by <a href="https://elevenlabs.io" target="_blank" rel="noopener">ElevenLabs</a> (elevenlabs.io).<br>Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Teleprinter read-back voice: Kokoro (open-source, Apache-2.0).<br>Portraits and scene paintings: AI-generated with Google Gemini (AI Studio).</p>
     </div>

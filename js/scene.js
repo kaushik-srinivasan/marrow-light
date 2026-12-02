@@ -120,8 +120,8 @@
   function drawHalcyon(g, o, t, lit, dawn) {
     if (o.a < 0.01) return;
     g.save();
-    g.translate(o.x + Math.sin(t * 0.45) * 2.2, o.y + Math.sin(t * 1.1 + 1) * 4.2 * o.s);
-    g.rotate(o.tilt + Math.sin(t * 0.8) * 0.055 + Math.sin(t * 1.7 + 1) * 0.015); g.scale(o.s, o.s); g.globalAlpha = o.a;
+    g.translate(o.x + Math.sin(t * 0.45) * 3.4, o.y + Math.sin(t * 1.1 + 1) * 6.6 * o.s);
+    g.rotate(o.tilt + Math.sin(t * 0.8) * 0.08 + Math.sin(t * 1.7 + 1) * 0.022); g.scale(o.s, o.s); g.globalAlpha = o.a;
     var spf = sprite('s_ferry', 0.34);
     if (spf) {       // the painted ferry: wake in code, hull and lights from the painting
       g.fillStyle = 'rgba(210,228,236,' + (0.25 + 0.35 * lit) + ')';
@@ -160,8 +160,8 @@
   function drawTrawler(g, o, t, lit, dawn) {
     if (o.a < 0.01) return;
     g.save();
-    g.translate(o.x + Math.sin(t * 0.6 + 2) * 2.6, o.y + Math.sin(t * 1.5 + 4) * 5.0 * o.s);
-    g.rotate(o.tilt + Math.sin(t * 1.1 + 2) * 0.11 + Math.sin(t * 2.3) * 0.025); g.scale(o.s, o.s); g.globalAlpha = o.a;
+    g.translate(o.x + Math.sin(t * 0.6 + 2) * 3.6, o.y + Math.sin(t * 1.5 + 4) * 7.6 * o.s);
+    g.rotate(o.tilt + Math.sin(t * 1.1 + 2) * 0.15 + Math.sin(t * 2.3) * 0.035); g.scale(o.s, o.s); g.globalAlpha = o.a;
     var spt = sprite('s_trawler', 0.34);
     if (spt) {
       g.fillStyle = 'rgba(210,228,236,' + (0.2 + 0.4 * lit) + ')'; g.beginPath(); g.ellipse(30, 9, 8 + Math.sin(t * 5) * 2, 2.2, 0, 0, TAU); g.ellipse(-30, 9, 9, 1.8, 0, 0, TAU); g.fill();
@@ -249,7 +249,7 @@
   function drawAct2(g, S, t, v, litS, litN, fl, dawn) {
     var A = S.a2, c = A.cases, got = A.life === 'found' ? A.target : null;
     if (dawn > 0.7) return;
-    var showS = clamp(litS * 0.9 + fl), showN = clamp(litN * 0.9 + fl), bob = Math.sin(t * 1.6) * 2;
+    var showS = clamp(litS * 0.9 + fl), showN = clamp(litN * 0.9 + fl), bob = Math.sin(t * 1.6) * 3.6;
     var buoyX = 380 + Math.min(1, S.tick / 6) * 215, dest = { marker: [706, 247], raft: [690, 270], mob: [buoyX - 14, 260], reef: [178, 250], petrel: [246, 222] };
     if (c.raft && got !== 'raft') {                      // three people in a raft, seen only when something lights them
       g.save(); g.translate(686 + Math.sin(t * 0.5) * 6, 264 + bob); g.globalAlpha = 0.10 + 0.9 * showS;
@@ -290,7 +290,7 @@
     boat.x += (tx - boat.x) * kk; boat.y += (ty2 - boat.y) * kk; boat.a += (ta - boat.a) * (1 - Math.exp(-v.dt * 1.2));
     if (boat.a > 0.02) {
       var sc = 0.45 + (boat.y - HOR) / 230 * 0.95, moving = Math.abs(tx - boat.x) > 3;
-      g.save(); g.translate(boat.x, boat.y + Math.sin(t * 2.1) * 2.4 * sc); g.rotate(Math.sin(t * 1.9) * 0.09); g.scale(sc * boat.face, sc); g.globalAlpha = boat.a;
+      g.save(); g.translate(boat.x, boat.y + Math.sin(t * 2.1) * 4.2 * sc); g.rotate(Math.sin(t * 1.9) * 0.13); g.scale(sc * boat.face, sc); g.globalAlpha = boat.a;
       if (moving) { g.fillStyle = 'rgba(225,240,246,0.5)'; g.beginPath(); g.ellipse(-24, 8, 14 + Math.sin(t * 6) * 3, 2.4, 0, 0, TAU); g.ellipse(20, 7, 7, 2.2, 0, 0, TAU); g.fill(); }
       var spL = sprite('s_lifeboat', 0.16);
       if (spL) { var lw = 84, lh = lw * spL.h / spL.w; drawSprite(g, spL, -lw / 2, 3 - lh, lw, lh, 0.8); BOX.lifeboat = { x0: boat.x - lw / 2 * sc, x1: boat.x + lw / 2 * sc, y0: boat.y + (3 - lh) * sc, y1: boat.y + 3 * sc, a: boat.a }; }
