@@ -41,7 +41,7 @@
   function lineLabel(L) { return (L.who ? Story.WHO[L.who] : whoLabel(L.st)) + (L.tele ? (L.read ? '  ·  TELEPRINTER, READ BACK' : '  ·  BY TELEPRINTER') : ''); }
   function setSub(who, text, cls) {
     $('who').textContent = who || ' '; $('who').className = cls === 'you' ? 'you' : '';
-    $('line').textContent = text || ''; $('line').className = cls === 'dim' ? 'dim' : '';
+    $('line').textContent = text || ''; $('line').className = cls === 'dim' ? 'dim' : ''; if ($('line').style) $('line').style.fontSize = ''; fitLen = -1;
   }
   function toast(text, kind) {
     var el = document.createElement('div'); el.className = 'toast ' + (kind || ''); el.textContent = text;
@@ -68,6 +68,14 @@
     var cut = -1, re = /[.!?\u2026]["'\u201d]?\s+/g, m, lim = shown.length - 95;
     while ((m = re.exec(shown)) && m.index < lim) cut = m.index + m[0].length;
     return cut > 0 ? '\u2026 ' + shown.slice(cut) : shown;
+  }
+  /* Desktop: the caption box has a fixed height; a long message is stepped down in size until it fits (never below 13px). */
+  var fitLen = -1;
+  function fitLine(force) {
+    var el = $('line'), box = $('subtext'); if (!el || !box || !el.style || !window.matchMedia || !window.matchMedia('(min-width: 1000px) and (min-height: 600px)').matches) return;
+    var len = el.textContent.length; if (!force && Math.abs(len - fitLen) < 12) return; fitLen = len;
+    el.style.fontSize = ''; var fs = parseFloat(getComputedStyle(el).fontSize) || 20;
+    for (var i = 0; i < 12 && fs > 13 && box.scrollHeight > box.clientHeight + 1; i++) { fs -= 1; el.style.fontSize = fs + 'px'; }
   }
   // sound that could not start (a browser blocked it): say so, and start it on the next tap anywhere
   function soundGate() {
@@ -282,7 +290,7 @@
   function endLine() {
     var L = G.line; if (!L) return;
     G.line = null;
-    setSub(lineLabel(L), L.text); if (L.tele) $('line').className = 'tele';
+    setSub(lineLabel(L), L.text); if (L.tele) $('line').className = 'tele'; fitLine(true);
     Story.markHeard(G.S, L.st);
     syncDelays(); drainEvents(); hud();
   }
@@ -444,7 +452,7 @@
         Sound.setTuning(ls, 1 - ls * 0.92, 300 + Math.abs(G.pos - ST[G.line.st].freq) * 260);
         if (G.line.started) {
           var n = Math.floor(G.line.text.length * Math.min(1, (G.t - G.line.t0) / Math.max(0.5, G.line.dur - 0.4)));
-          if (ls > 0.3) { $('line').textContent = windowed(G.line.text, n); var wantC = G.line.tele ? 'tele' : ''; if ($('line').className !== wantC) $('line').className = wantC; }
+          if (ls > 0.3) { $('line').textContent = windowed(G.line.text, n); var wantC = G.line.tele ? 'tele' : ''; if ($('line').className !== wantC) $('line').className = wantC; fitLine(false); }
           var weak = ls < 0.86, wl = lineLabel(G.line) + (weak ? '  \u00b7  WEAK SIGNAL, FINE-TUNE THE DIAL' : '');
           if ($('who').textContent !== wl) $('who').textContent = wl;
         }
