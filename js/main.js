@@ -191,6 +191,11 @@
       b.onclick = function () { pick(st, i, c.t); };
       $('choices').appendChild(b);
     });
+    if (SpeechRec && !G.talkTold && cs.length) {
+      var told = false; try { told = !!localStorage.getItem('marrow.talk'); } catch (e) {}
+      G.talkTold = true;
+      if (!told) { if ($('talk').classList) $('talk').classList.add('hint'); toast('You can answer OUT LOUD: hold V (or the blue button) and say a reply in your own words. How you say it is heard too.', ''); }
+    }
     // on short screens the replies can land below the fold: bring them into view
     var lastB = $('choices').lastChild;
     if (lastB && lastB.getBoundingClientRect && lastB.scrollIntoView && lastB.getBoundingClientRect().bottom > window.innerHeight - 4) lastB.scrollIntoView({ block: 'end', behavior: 'smooth' });
@@ -255,6 +260,7 @@
     if (!SpeechRec || recog || G.phase !== 'play' || G.line || !G.shownFor) return;
     var st = G.shownFor, cs = Story.choices(G.S, st);
     if (!cs.length) return;
+    if ($('talk').classList) $('talk').classList.remove('hint'); try { localStorage.setItem('marrow.talk', '1'); } catch (e) {}
     try {
       var answered = false, spokeAt = Date.now();
       recog = new SpeechRec(); recog.lang = 'en-GB'; recog.interimResults = false; recog.maxAlternatives = 4;
@@ -311,8 +317,8 @@
   }
   function remember(key, k) { var f = getFound(key); if (f.indexOf(k) < 0) { f.push(k); try { localStorage.setItem(key, JSON.stringify(f)); } catch (e) {} } return f; }
   /* The generator is dead; the night is not over. */
-  function startAct2() {
-    var F = Story.finalize(G.S); remember('marrow.endings', F.key);
+  function startAct2(skipped) {
+    var F = Story.finalize(G.S); if (!skipped) remember('marrow.endings', F.key);
     Story.startAct2(G.S);
     G.phase = 'play'; G.line = null; G.lastWord = null; G.txT = null; G.shownIdle = null; G.readyAt = { tob: G.t + 3.2 }; G.lockT = 0;
     G.power = 0.8; G.act2T = G.t;
@@ -333,7 +339,7 @@
     var goodEnd = F.key === 'all' || F.key === 'breathing';
     Sound.powerUp(); Sound.ambience(0.3); Sound.weather(0); Sound.generator(-1); Sound.theme(true, goodEnd); Sound.motif(goodEnd ? 'dawn' : 'grey');
     G.goodEnd = goodEnd;
-    var found = remember('marrow.endings', F.key), logs = two ? remember('marrow.logs', F.log) : getFound('marrow.logs');
+    var found = G.short ? getFound('marrow.endings') : remember('marrow.endings', F.key), logs = two ? remember('marrow.logs', F.log) : getFound('marrow.logs');
     $('loglines').innerHTML = ''; $('endtitle').textContent = F.title; $('endtitle').className = ''; $('endsub').textContent = two ? F.logTitle : ''; $('endsub').className = '';
     $('endcount').textContent = ''; $('endbtns').hidden = true; $('skipend').hidden = false; $('endmap').hidden = true;
     $('credits').textContent = 'Created by Kaushik Srinivasan. Code written with an AI coding assistant; voices and sound by ElevenLabs (elevenlabs.io). Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0). Music: an adaptive score synthesised in the browser, with no recordings. Teleprinter read-back voice: Kokoro, an open-source text-to-speech model (Apache-2.0). Character portraits and scene paintings generated with Google Gemini image generation (AI Studio).';
@@ -402,7 +408,8 @@
   function getFound(key) { try { return JSON.parse(localStorage.getItem(key || 'marrow.endings') || '[]'); } catch (e) { return []; } }
 
   // ---------- start / restart ----------
-  function begin() {
+  function begin(short) {
+    short = short === true;
     G.reduce = $('reduce').checked;
     Sound.init().then(function () {
       Sound.theme(false); Sound.powerUp(); Sound.ambience(0.5); Sound.weather(1);
@@ -420,6 +427,17 @@
       $('title').classList.add('fade'); $('end').classList.add('fade');
       setTimeout(function () { $('title').hidden = true; if (G.phase !== 'end') $('end').hidden = true; }, 1200);
       hud();
+      G.short = short;
+      if (short) {       // the short watch: the storm is not played. It is settled as if nobody answered the radio, and says so.
+        var gd = 0; while (!G.S.over && gd++ < 40) Story.wait(G.S);
+        G.S.events = []; G.coach = null; G.beatQ = [];
+        startAct2(true);
+        if (Scene.snap) Scene.snap(G.S);
+        var cz = G.S.a2.cases, was = [];
+        if (cz.raft) was.push('the trawler is lost and her crew are in a raft'); if (cz.reef) was.push('the ferry is aground'); if (cz.mob) was.push('a man is overboard from the ferry');
+        if (cz.marker) was.push('a child is on the south marker'); if (cz.petrel) was.push('a yacht is standing into the reef');
+        toast('SHORT WATCH \u00b7 the storm was skipped, settled as if nobody answered the radio: ' + was.join('; ') + '.', '');
+      }
     });
   }
 
@@ -671,7 +689,8 @@
   document.addEventListener('keyup', function (e) { if (e.key === 'v' || e.key === 'V') talkStop(); });
   $('standdown').onclick = function () { beginEnd(true); };
   $('sub').onclick = function () { if (G.phase === 'play') skipLine(); };
-  $('begin').onclick = begin;
+  $('begin').onclick = function () { begin(false); };
+  if ($('short')) $('short').onclick = function () { begin(true); };
   $('again').onclick = begin;
   $('skipend').onclick = function () { if (G.epi) epiFinish(); };
   $('mute').onclick = toggleMute;

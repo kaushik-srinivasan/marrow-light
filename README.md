@@ -17,6 +17,10 @@ In part two, messages that arrive by teleprinter are read back aloud by one plai
 5. Let the night end. The morning log says who came home; the endings map shows what you have not seen. Part two (the hand crank and the lifeboat) follows on.
 No route saves everyone: that is the game.
 
+**Only three minutes?** Press SHORT WATCH on the title. It skips the storm, settled as if nobody answered the radio (the trawler lost and her crew in a raft, a man overboard, a child on the south marker), and starts at part two: the hand crank, one lifeboat with one run, and the log. The full game is the Begin button.
+
+**Answer out loud (Chrome):** when replies appear, hold `V` and say one in your own words. How you say it is heard too.
+
 ## Controls
 - Drag the dial, or use the arrow keys (Shift for fine tuning)
 - Click a reply, or press 1-3
@@ -47,4 +51,4 @@ Voices: ElevenLabs text-to-speech (Multilingual v2, and Eleven v3 with audio tag
 Teleprinter read-back voice (`audio/rd/`): Kokoro-82M, an open-source text-to-speech model (Apache-2.0), run locally.
 Sea, rain and generator recordings: Joseph Sardin, BigSoundBank.com (CC0 public domain), trimmed and looped.
 Music: an adaptive score synthesised in the browser by the game's own code (no samples, no music files).
-Character portraits, scene paintings and the painted frames of the cut-ins, a sky-and-sea backdrop, the title image, and cut-out rocks and boats for the storm window (`art/`, 18 images): AI-generated with Google Gemini image generation in Google AI Studio, then cropped and resized. The lamp beam, moving sea, rain, lights and all motion in the storm scene, and over the cut-ins, are drawn in code.
+Character portraits, scene paintings and the painted frames of the cut-ins, a sky-and-sea backdrop, the title image, and cut-out rocks and boats (ferry, trawler, lifeboat, raft, yacht) for the storm window (`art/`, 21 images): AI-generated with Google Gemini image generation in Google AI Studio, then cropped and resized. The lamp beam, moving sea, rain, lights and all motion in the storm scene, and over the cut-ins, are drawn in code.

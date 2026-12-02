@@ -205,3 +205,18 @@ h2.show { opacity: 1; }
   #app.ended #aimark { position: fixed; top: 0; left: 0; bottom: auto; z-index: 6; background: #020405; color: rgba(214,222,230,.7); } #end .card { background: #020405; padding-top: 18px; }
   #end { top: 15px; }       /* the log scrolls in a window that starts just under the chip, so the chip never covers log text */
 }
+
+/* round 15: the short watch on the title; spoken replies made plain; a slimmer dock */
+.shortrow { margin: 12px auto 2px; max-width: 520px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+#short { background: transparent; border: 1px solid var(--amber-dim); color: var(--amber); padding: 9px 18px; font: 600 12px ui-monospace, Consolas, monospace; letter-spacing: .18em; }
+#short:hover { background: rgba(232,190,120,.12); }
+.shortrow span { font-size: 13.5px; line-height: 1.4; color: #9aa7ae; }
+#actions #talk { background: rgba(54,86,107,.28); color: #b9d8ee; border-color: #4f7d99; }
+#actions #talk b { color: #e6f3ff; font-size: 12.5px; border: 1px solid #6f9bb5; border-radius: 3px; padding: 0 5px; margin: 0 2px; }
+#actions #talk.hint { animation: talkpulse 1.4s ease-in-out infinite; border-color: #9fd0ee; color: #eaf6ff; }
+@keyframes talkpulse { 0%, 100% { box-shadow: 0 0 0 rgba(143,184,214,0); } 50% { box-shadow: 0 0 16px rgba(143,184,214,.75); } }
+@media (prefers-reduced-motion: reduce) { #actions #talk.hint { animation: none; box-shadow: 0 0 12px rgba(143,184,214,.6); } }
+@media (min-width: 1000px) and (min-height: 600px) {
+  #console { flex-basis: clamp(290px, 31.5vh, 356px); }
+  #coach { bottom: calc(clamp(290px, 31.5vh, 356px) + 34px); }
+}
